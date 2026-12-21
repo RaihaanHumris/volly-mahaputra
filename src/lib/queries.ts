@@ -99,18 +99,19 @@ export interface PublicPortalData {
 }
 
 export const DEFAULT_CONTENT: SiteContent = {
-  heroTitle: "Turnamen Voli Indoor Volly Mahaputra",
+  heroTitle: "Turnamen Voli Indoor Mahaputra Ende",
   heroSubtitle:
-    "Platform resmi live score, klasemen 4 pool otomatis, starting line-up, dan peringkat Pemain Terbaik (MVP) dengan regulasi THB Best of 5.",
-  aboutTitle: "Tentang Volly Mahaputra",
+    "Platform resmi klub bola voli Maha Putra Ende (Kabupaten Ende, Flores, NTT) — live score, klasemen 4 pool otomatis, starting line-up, dan peringkat Pemain Terbaik (MVP) dengan regulasi THB Best of 5.",
+  aboutTitle: "Tentang Maha Putra Ende",
   aboutBody:
-    "Volly Mahaputra adalah klub dan penyelenggara turnamen bola voli indoor yang mengedepankan sportivitas, transparansi statistik, dan pembinaan atlet muda.",
-  gorName: "GOR Mahaputra Arena",
-  gorAddress: "Jl. Raya Olahraga No. 18, Bandung",
-  mapsEmbedUrl: null,
-  contactName: "Panitia Mahaputra",
-  contactPhone: "0812-3456-7890",
-  contactEmail: "panitia@mahaputra.id",
+    "Maha Putra Ende adalah klub bola voli asal Kabupaten Ende, Pulau Flores, Nusa Tenggara Timur (NTT) yang aktif berkompetisi di turnamen lokal, regional Flores, hingga tingkat nasional. Melalui rekomendasi resmi Pengprov PBVSI NTT, Maha Putra Ende pernah mewakili provinsi pada Kejuaraan Nasional (Kejurnas) Antar Klub / Livoli Divisi 1 Putra di GOR Poltekpar, Lombok Tengah, NTB.",
+  gorName: "Venue Voli Indoor Kabupaten Ende",
+  gorAddress: "Kabupaten Ende, Flores, Nusa Tenggara Timur (NTT)",
+  mapsEmbedUrl:
+    "https://maps.google.com/maps?q=Ende%2C%20Flores%2C%20Nusa%20Tenggara%20Timur&t=&z=13&ie=UTF8&iwloc=&output=embed",
+  contactName: "Manajemen Maha Putra Ende",
+  contactPhone: "Diisi via CMS Admin",
+  contactEmail: "panitia@mahaputraende.id",
   announcement: null,
   sponsors: [],
   gallery: [],

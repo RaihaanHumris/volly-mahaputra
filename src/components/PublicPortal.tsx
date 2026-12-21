@@ -586,7 +586,7 @@ export function PublicPortal({ initialData }: { initialData: PublicPortalData })
         <div className="mx-auto flex max-w-[1200px] flex-col items-center justify-between gap-4 px-4 py-8 text-xs text-[#64748B] sm:flex-row sm:px-6">
           <div className="flex flex-col items-center gap-2 sm:flex-row sm:gap-4">
             <BrandLogo size="sm" showSubtitle={false} />
-            <span>© 2026 Volly Mahaputra · Regulasi THB Voli Indoor Revisi (Best of 5)</span>
+            <span>© 2026 Maha Putra Ende · Flores, NTT · Regulasi THB Voli Indoor Revisi</span>
           </div>
           <div className="flex items-center gap-4 font-medium">
             <Link href="/login" className="hover:text-[#0F172A]">Login Official / Wasit / Admin</Link>

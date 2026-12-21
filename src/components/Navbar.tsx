@@ -35,7 +35,7 @@ export function Navbar({ user }: { user: SessionUser | null }) {
     <header className="sticky top-0 z-40 border-b border-[#E2E8F0] bg-white/95 backdrop-blur-sm">
       <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between px-4 sm:px-6">
         <Link href="/" className="shrink-0">
-          <BrandLogo size="md" subtitle="Tournament Manager" />
+          <BrandLogo size="md" subtitle="Ende · Flores, NTT" />
         </Link>
 
         <nav className="hidden items-center gap-1 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] p-1 text-sm font-medium text-[#475569] md:flex">

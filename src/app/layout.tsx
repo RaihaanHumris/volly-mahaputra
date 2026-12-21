@@ -15,9 +15,9 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Volly Mahaputra — Turnamen Voli Indoor & Live Score",
+  title: "Volly Mahaputra Ende — Turnamen Voli Indoor & Live Score",
   description:
-    "Platform resmi live score, klasemen 4 pool otomatis, starting line-up, dan peringkat Pemain Terbaik (MVP) turnamen voli indoor Volly Mahaputra.",
+    "Platform resmi klub bola voli Maha Putra Ende (Kabupaten Ende, Flores, NTT): live score, klasemen 4 pool otomatis, starting line-up, dan peringkat MVP.",
 };
 
 export default function RootLayout({

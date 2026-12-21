@@ -98,27 +98,27 @@ async function main() {
        VALUES (1, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13::jsonb)
        ON CONFLICT (id) DO NOTHING`,
       [
-        "Turnamen Voli Indoor Volly Mahaputra",
-        "Platform resmi live score, klasemen 4 pool otomatis, starting line-up, dan peringkat Pemain Terbaik (MVP) dengan regulasi THB Best of 5.",
-        "Tentang Volly Mahaputra",
-        "Volly Mahaputra adalah klub dan penyelenggara turnamen bola voli indoor yang mengedepankan sportivitas, transparansi statistik, dan pembinaan atlet muda. Seluruh pertandingan tercatat real-time dari meja wasit langsung ke layar penonton.",
-        "GOR Mahaputra Arena",
-        "Jl. Raya Olahraga No. 18, Bandung, Jawa Barat",
-        "https://maps.google.com/maps?q=GOR%20Bandung&t=&z=13&ie=UTF8&iwloc=&output=embed",
-        "Budi Santoso (Ketua Panitia)",
-        "0812-3456-7890",
-        "panitia@mahaputra.id",
-        "Fase penyisihan 4 Pool sedang berlangsung! Cek live score dan klasemen terbaru secara real-time.",
+        "Turnamen Voli Indoor Mahaputra Ende",
+        "Platform resmi klub bola voli Maha Putra Ende (Kabupaten Ende, Flores, NTT) — live score, klasemen 4 pool otomatis, starting line-up, dan peringkat Pemain Terbaik (MVP) dengan regulasi THB Best of 5.",
+        "Tentang Maha Putra Ende",
+        "Maha Putra Ende adalah klub bola voli asal Kabupaten Ende, Pulau Flores, Nusa Tenggara Timur (NTT) yang aktif berkompetisi di turnamen lokal, regional Flores, hingga tingkat nasional. Dipercaya melalui rekomendasi resmi Pengprov PBVSI NTT, Maha Putra Ende pernah mewakili provinsi pada Kejuaraan Nasional (Kejurnas) Antar Klub / Livoli Divisi 1 Putra di GOR Poltekpar, Lombok Tengah, NTB. Klub ini berkomitmen pada pembinaan atlet muda Ende, sportivitas, dan transparansi statistik pertandingan secara real-time.",
+        "Venue Voli Indoor Kabupaten Ende",
+        "Kabupaten Ende, Flores, Nusa Tenggara Timur (NTT)",
+        "https://maps.google.com/maps?q=Ende%2C%20Flores%2C%20Nusa%20Tenggara%20Timur&t=&z=13&ie=UTF8&iwloc=&output=embed",
+        "Manajemen Maha Putra Ende",
+        "Diisi via CMS Admin",
+        "panitia@mahaputraende.id",
+        "Mahaputra Ende Cup · Penyisihan 4 Pool sedang berlangsung! Cek live score & klasemen terbaru secara real-time.",
         JSON.stringify([
-          { name: "Bank Mitra Daerah", tier: "Utama" },
-          { name: "HydroSport ID", tier: "Resmi" },
-          { name: "Arena Gear", tier: "Apparel" },
-          { name: "Klinik Fisio Prima", tier: "Medis" },
+          { name: "Sponsor Utama", tier: "Utama (Edit CMS)" },
+          { name: "Mitra Lokal Ende", tier: "Resmi (Edit CMS)" },
+          { name: "Partner Apparel", tier: "Apparel (Edit CMS)" },
+          { name: "Partner Medis", tier: "Medis (Edit CMS)" },
         ]),
         JSON.stringify([
-          { title: "Pembukaan Turnamen", caption: "Parade 16 tim peserta di GOR Mahaputra Arena" },
-          { title: "Sesi Technical Meeting", caption: "Undian resmi 4 Pool dan sosialisasi THB Revisi" },
-          { title: "Laga Perdana Pool A", caption: "Atmosfer tribun penuh mendukung tim lokal" },
+          { title: "Wakil NTT di Livoli Divisi 1", caption: "Maha Putra Ende mendapat rekomendasi Pengprov PBVSI NTT tampil di Kejurnas Antar Klub / Livoli Divisi 1 Putra (GOR Poltekpar, Lombok Tengah)" },
+          { title: "Pembinaan Atlet Muda Ende", caption: "Aktif mengikuti berbagai turnamen bola voli antar klub di Kabupaten Ende dan wilayah Flores" },
+          { title: "Kompetisi Terbuka & Transparan", caption: "Seluruh skor set, starting line-up, dan klasemen tercatat real-time dari meja wasit" },
         ]),
       ]
     );
@@ -127,7 +127,7 @@ async function main() {
     const tRes = await pool.query(
       `INSERT INTO tournaments (name, season, status, thb_pdf_url, roster_locked)
        VALUES ($1, $2, 'active', $3, FALSE) RETURNING id`,
-      ["Mahaputra Cup Voli Indoor", "2026", "https://example.com/THB-Voli-Indoor-Revisi.pdf"]
+      ["Mahaputra Ende Cup Voli Indoor", "2026", "https://example.com/THB-Voli-Indoor-Revisi.pdf"]
     );
     const tournamentId = tRes.rows[0].id as string;
 
