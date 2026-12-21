@@ -263,21 +263,23 @@ async function main() {
                VALUES ($1, $2, $3, $4, $5)`,
               [matchId, sIdx + 1, hp, ap, winner]
             );
-            // Insert lightweight point attribution sample rows matching exact total score
+            const eventRows: Array<[string, number, string, string | null, string, string]> = [];
             for (let p = 0; p < hp; p += 1) {
               const scorer = p % 5 === 4 ? null : playersByTeam[homeId][p % 6];
-              await pool.query(
-                `INSERT INTO point_events (match_id, set_number, scoring_team_id, player_id, event_type, created_by)
-                 VALUES ($1, $2, $3, $4, $5, $6)`,
-                [matchId, sIdx + 1, homeId, scorer, scorer ? "point" : "opponent_error", refId]
-              );
+              eventRows.push([matchId, sIdx + 1, homeId, scorer, scorer ? "point" : "opponent_error", refId]);
             }
             for (let p = 0; p < ap; p += 1) {
               const scorer = p % 5 === 4 ? null : playersByTeam[awayId][p % 6];
+              eventRows.push([matchId, sIdx + 1, awayId, scorer, scorer ? "point" : "opponent_error", refId]);
+            }
+            if (eventRows.length > 0) {
+              const valuesSql = eventRows
+                .map((_, i) => `($${i * 6 + 1}, $${i * 6 + 2}, $${i * 6 + 3}, $${i * 6 + 4}, $${i * 6 + 5}, $${i * 6 + 6})`)
+                .join(", ");
               await pool.query(
                 `INSERT INTO point_events (match_id, set_number, scoring_team_id, player_id, event_type, created_by)
-                 VALUES ($1, $2, $3, $4, $5, $6)`,
-                [matchId, sIdx + 1, awayId, scorer, scorer ? "point" : "opponent_error", refId]
+                 VALUES ${valuesSql}`,
+                eventRows.flat()
               );
             }
           }
@@ -294,20 +296,23 @@ async function main() {
                VALUES ($1, $2, $3, $4, $5)`,
               [matchId, sIdx + 1, hp, ap, winner]
             );
+            const eventRows: Array<[string, number, string, string | null, string, string]> = [];
             for (let p = 0; p < hp; p += 1) {
               const scorer = p % 5 === 4 ? null : playersByTeam[homeId][p % 6];
-              await pool.query(
-                `INSERT INTO point_events (match_id, set_number, scoring_team_id, player_id, event_type, created_by)
-                 VALUES ($1, $2, $3, $4, $5, $6)`,
-                [matchId, sIdx + 1, homeId, scorer, scorer ? "point" : "opponent_error", refId]
-              );
+              eventRows.push([matchId, sIdx + 1, homeId, scorer, scorer ? "point" : "opponent_error", refId]);
             }
             for (let p = 0; p < ap; p += 1) {
               const scorer = p % 5 === 4 ? null : playersByTeam[awayId][p % 6];
+              eventRows.push([matchId, sIdx + 1, awayId, scorer, scorer ? "point" : "opponent_error", refId]);
+            }
+            if (eventRows.length > 0) {
+              const valuesSql = eventRows
+                .map((_, i) => `($${i * 6 + 1}, $${i * 6 + 2}, $${i * 6 + 3}, $${i * 6 + 4}, $${i * 6 + 5}, $${i * 6 + 6})`)
+                .join(", ");
               await pool.query(
                 `INSERT INTO point_events (match_id, set_number, scoring_team_id, player_id, event_type, created_by)
-                 VALUES ($1, $2, $3, $4, $5, $6)`,
-                [matchId, sIdx + 1, awayId, scorer, scorer ? "point" : "opponent_error", refId]
+                 VALUES ${valuesSql}`,
+                eventRows.flat()
               );
             }
           }
