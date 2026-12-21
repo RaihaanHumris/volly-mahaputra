@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowLeft, Shield, UserPlus } from "lucide-react";
+import { ArrowLeft, UserPlus } from "lucide-react";
+import { BrandLogo } from "@/components/BrandLogo";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -48,15 +49,15 @@ export default function RegisterPage() {
           Kembali ke Beranda
         </Link>
 
-        <div className="card-mahaputra p-6 sm:p-8">
-          <div className="mb-6 flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#1D4ED8] text-white">
-              <Shield className="h-5 w-5" strokeWidth={1.75} />
-            </div>
-            <div>
-              <h1 className="font-display text-xl font-extrabold text-[#0F172A]">Daftar Akun Manajer Tim</h1>
-              <p className="text-xs text-[#64748B]">Buat akun untuk mendaftarkan tim, roster, dan starting line-up</p>
-            </div>
+        <div className="card-mahaputra p-6 shadow-xs sm:p-8">
+          <div className="mb-6">
+            <BrandLogo size="lg" subtitle="Portal Pendaftaran Tim" />
+            <h1 className="mt-5 font-display text-xl font-extrabold text-[#0F172A]">
+              Daftar Akun Manajer Tim
+            </h1>
+            <p className="mt-1 text-xs text-[#64748B]">
+              Buat akun untuk mendaftarkan tim, mengelola roster, dan memilih starting line-up.
+            </p>
           </div>
 
           {error && (
@@ -76,7 +77,7 @@ export default function RegisterPage() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Nama lengkap"
-                className="w-full rounded-lg border border-[#CBD5E1] px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8]"
+                className="w-full rounded-lg border border-[#CBD5E1] px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
               />
             </div>
 
@@ -90,7 +91,7 @@ export default function RegisterPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="manajer@timanda.id"
-                className="w-full rounded-lg border border-[#CBD5E1] px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8]"
+                className="w-full rounded-lg border border-[#CBD5E1] px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
               />
             </div>
 
@@ -105,7 +106,7 @@ export default function RegisterPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full rounded-lg border border-[#CBD5E1] px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8]"
+                className="w-full rounded-lg border border-[#CBD5E1] px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
               />
             </div>
 

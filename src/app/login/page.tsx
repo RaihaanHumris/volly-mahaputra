@@ -3,7 +3,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowLeft, LogIn, Shield } from "lucide-react";
+import { ArrowLeft, LogIn } from "lucide-react";
+import { BrandLogo } from "@/components/BrandLogo";
+
+const DEMO_ACCOUNTS = [
+  { label: "Admin Panitia", email: "admin@mahaputra.id", pass: "admin123" },
+  { label: "Wasit Lap 1", email: "wasit1@mahaputra.id", pass: "wasit123" },
+  { label: "Manajer Tim", email: "manajer@mahaputra.id", pass: "manajer123" },
+];
 
 export default function LoginPage() {
   const router = useRouter();
@@ -50,15 +57,15 @@ export default function LoginPage() {
           Kembali ke Beranda
         </Link>
 
-        <div className="card-mahaputra p-6 sm:p-8">
-          <div className="mb-6 flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#1D4ED8] text-white">
-              <Shield className="h-5 w-5" strokeWidth={1.75} />
-            </div>
-            <div>
-              <h1 className="font-display text-xl font-extrabold text-[#0F172A]">Login Volly Mahaputra</h1>
-              <p className="text-xs text-[#64748B]">Admin Panitia · Wasit / Scorer · Manajer Tim</p>
-            </div>
+        <div className="card-mahaputra p-6 shadow-xs sm:p-8">
+          <div className="mb-6">
+            <BrandLogo size="lg" subtitle="Admin Panitia · Wasit · Manajer Tim" />
+            <h1 className="mt-5 font-display text-xl font-extrabold text-[#0F172A]">
+              Masuk ke Dashboard
+            </h1>
+            <p className="mt-1 text-xs text-[#64748B]">
+              Gunakan akun sesuai peran Anda untuk mengelola turnamen.
+            </p>
           </div>
 
           {error && (
@@ -78,7 +85,7 @@ export default function LoginPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="nama@mahaputra.id"
-                className="w-full rounded-lg border border-[#CBD5E1] px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8]"
+                className="w-full rounded-lg border border-[#CBD5E1] px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
               />
             </div>
 
@@ -92,7 +99,7 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full rounded-lg border border-[#CBD5E1] px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8]"
+                className="w-full rounded-lg border border-[#CBD5E1] px-3.5 py-2.5 text-sm outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
               />
             </div>
 
@@ -113,11 +120,26 @@ export default function LoginPage() {
             </Link>
           </p>
 
-          <div className="mt-6 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-xs text-[#475569]">
-            <p className="font-semibold text-[#0F172A]">Akun demo (setelah menjalankan seed):</p>
-            <p className="mt-1 tabular-nums">Admin: admin@mahaputra.id / admin123</p>
-            <p className="tabular-nums">Wasit: wasit1@mahaputra.id / wasit123</p>
-            <p className="tabular-nums">Manajer: manajer@mahaputra.id / manajer123</p>
+          <div className="mt-6 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
+            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[#475569]">
+              Isi Cepat Akun Demo
+            </p>
+            <div className="grid grid-cols-3 gap-1.5">
+              {DEMO_ACCOUNTS.map((acc) => (
+                <button
+                  key={acc.email}
+                  type="button"
+                  onClick={() => {
+                    setEmail(acc.email);
+                    setPassword(acc.pass);
+                    setError(null);
+                  }}
+                  className="rounded-lg border border-[#CBD5E1] bg-white px-2 py-2 text-center text-[11px] font-semibold text-[#0F172A] hover:border-[#1D4ED8] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
+                >
+                  {acc.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </div>

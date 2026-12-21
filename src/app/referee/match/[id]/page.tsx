@@ -216,7 +216,7 @@ export default function RefereeScoringPage() {
             </p>
             <p className="text-[11px] font-semibold text-[#1D4ED8]">
               {match.status === "live"
-                ? `SET ${match.currentSetNumber}`
+                ? `SET ${match.currentSetNumber} · Target ${match.currentSetNumber === 5 ? 15 : 25} pt (deuce +2)`
                 : match.status === "finished"
                 ? "SELESAI"
                 : "SIAP MULAI"}

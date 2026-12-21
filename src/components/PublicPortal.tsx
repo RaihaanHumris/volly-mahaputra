@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
+  Award,
   Calendar,
   FileDown,
   Info,
@@ -15,6 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import type { MatchSummary, PublicPortalData } from "@/lib/queries";
+import { BrandLogo } from "./BrandLogo";
 import { JerseyBadge, LiveBadge, PotmBadge, StatusBadge } from "./StatusBadges";
 
 function formatTime(iso: string) {
@@ -32,7 +34,6 @@ export function PublicPortal({ initialData }: { initialData: PublicPortalData })
   const [scheduleFilter, setScheduleFilter] = useState<string>("all");
   const [mvpTab, setMvpTab] = useState<"mvp" | "scorer">("mvp");
 
-  // Live polling (< 2s latency requirement for live scores)
   useEffect(() => {
     if (!data.dbConfigured) return;
     const timer = setInterval(async () => {
@@ -52,6 +53,7 @@ export function PublicPortal({ initialData }: { initialData: PublicPortalData })
   const liveMatches = data.matches.filter((m) => m.status === "live");
   const poolMatches = data.matches.filter((m) => m.phase === "pool");
   const knockoutMatches = data.matches.filter((m) => m.phase !== "pool");
+  const finishedCount = data.matches.filter((m) => m.status === "finished").length;
   const selectedPool = data.pools.find((p) => p.name === activePool) ?? data.pools[0];
 
   const filteredSchedule = poolMatches.filter((m) => {
@@ -68,7 +70,7 @@ export function PublicPortal({ initialData }: { initialData: PublicPortalData })
     <main className="bg-mahaputra-grid">
       {/* Announcement */}
       {data.content.announcement && (
-        <div className="border-b border-[#E2E8F0] bg-[#EFF6FF] px-4 py-2 text-center text-xs font-semibold text-[#1D4ED8] sm:text-sm">
+        <div className="border-b border-[#BFDBFE] bg-[#EFF6FF] px-4 py-2 text-center text-xs font-semibold text-[#1D4ED8] sm:text-sm">
           {data.content.announcement}
         </div>
       )}
@@ -92,13 +94,13 @@ export function PublicPortal({ initialData }: { initialData: PublicPortalData })
       <section className="mx-auto max-w-[1200px] px-4 pt-12 pb-10 sm:px-6 sm:pt-16 sm:pb-12">
         <div className="grid items-end gap-8 lg:grid-cols-12">
           <div className="lg:col-span-8">
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#E2E8F0] bg-white px-3 py-1 text-xs font-semibold text-[#475569]">
-              <Radio className="h-3.5 w-3.5 text-[#1D4ED8]" strokeWidth={1.75} />
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#E2E8F0] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#475569] shadow-2xs">
+              <Radio className="h-3.5 w-3.5 text-[#1D4ED8]" strokeWidth={1.85} />
               {data.tournament
                 ? `${data.tournament.name} · Musim ${data.tournament.season}`
                 : "Musim Kompetisi 2026"}
               <span className="h-1 w-1 rounded-full bg-[#CBD5E1]" />
-              <span className="text-[#15803D] uppercase">
+              <span className="font-bold text-[#15803D] uppercase">
                 {data.tournament?.status === "finished"
                   ? "Selesai"
                   : data.tournament?.status === "registration"
@@ -112,41 +114,51 @@ export function PublicPortal({ initialData }: { initialData: PublicPortalData })
             <p className="mt-4 max-w-2xl text-base leading-relaxed text-[#475569]">
               {data.content.heroSubtitle}
             </p>
-            <div className="mt-6 flex flex-wrap gap-3">
+            <div className="mt-7 flex flex-wrap gap-3">
               <Link
                 href="/register"
-                className="inline-flex items-center gap-2 rounded-lg bg-[#1D4ED8] px-5 py-3 text-sm font-semibold text-white hover:bg-[#1E40AF]"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] px-5 py-3 text-sm font-semibold text-white shadow-sm shadow-[#1D4ED8]/20 hover:bg-[#1E40AF]"
               >
                 Daftar Tim
-                <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
+                <ArrowRight className="h-4 w-4" strokeWidth={1.85} />
               </Link>
               <Link
                 href="#live"
-                className="inline-flex items-center gap-2 rounded-lg border border-[#CBD5E1] bg-white px-5 py-3 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC]"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#CBD5E1] bg-white px-5 py-3 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC]"
               >
-                Lihat Jadwal / Skor Live
+                Lihat Skor Live
+              </Link>
+              <Link
+                href="#klasemen"
+                className="inline-flex items-center gap-2 rounded-xl border border-transparent px-3 py-3 text-sm font-semibold text-[#475569] hover:text-[#1D4ED8]"
+              >
+                Cek Klasemen →
               </Link>
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-3 lg:col-span-4">
-            <StatTile label="Tim" value={data.teamCount || 16} />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:col-span-4 lg:grid-cols-2">
+            <StatTile label="Tim Peserta" value={data.teamCount || 0} />
             <StatTile label="Pool" value={data.pools.length || 4} />
-            <StatTile label="Live" value={liveMatches.length} highlight={liveMatches.length > 0} />
+            <StatTile label="Laga Selesai" value={finishedCount} />
+            <StatTile label="Sedang Live" value={liveMatches.length} highlight={liveMatches.length > 0} />
           </div>
         </div>
       </section>
 
       {/* Live Match Strip */}
-      <section id="live" className="mx-auto max-w-[1200px] px-4 pb-14 sm:px-6">
-        <div className="mb-4 flex items-center justify-between">
+      <section id="live" className="scroll-mt-20 mx-auto max-w-[1200px] px-4 pb-14 sm:px-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <h2 className="font-display text-[20px] font-bold tracking-[-0.02em] text-[#0F172A] sm:text-[24px]">
               Live Score
             </h2>
             {liveMatches.length > 0 && <LiveBadge />}
           </div>
-          <span className="text-xs font-medium text-[#64748B]">Pembaruan otomatis tiap 1,5 detik</span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-3 py-1 text-xs font-medium text-[#64748B]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#15803D]" />
+            Sinkron otomatis tiap 1,5 detik
+          </span>
         </div>
 
         {liveMatches.length > 0 ? (
@@ -156,37 +168,37 @@ export function PublicPortal({ initialData }: { initialData: PublicPortalData })
             ))}
           </div>
         ) : (
-          <div className="card-mahaputra flex flex-col items-center justify-center p-8 text-center">
-            <Radio className="h-6 w-6 text-[#94A3B8]" strokeWidth={1.75} />
-            <p className="mt-2 text-sm font-semibold text-[#0F172A]">
-              Tidak ada pertandingan yang sedang berlangsung saat ini
+          <div className="card-mahaputra flex flex-col items-center justify-center p-10 text-center">
+            <Radio className="h-7 w-7 text-[#94A3B8]" strokeWidth={1.75} />
+            <p className="mt-2.5 text-sm font-semibold text-[#0F172A]">
+              Belum ada pertandingan yang sedang berlangsung
             </p>
             <p className="mt-1 text-xs text-[#64748B]">
-              Pantau jadwal pertandingan terdekat atau lihat hasil laga sebelumnya di bawah.
+              Cek jadwal pertandingan berikutnya atau tinjau hasil laga sebelumnya di bawah.
             </p>
           </div>
         )}
       </section>
 
       {/* Klasemen 4 Pool */}
-      <section id="klasemen" className="mx-auto max-w-[1200px] px-4 pb-16 sm:px-6">
-        <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <section id="klasemen" className="scroll-mt-20 mx-auto max-w-[1200px] px-4 pb-16 sm:px-6">
+        <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="font-display text-[20px] font-bold tracking-[-0.02em] text-[#0F172A] sm:text-[24px]">
               Klasemen 4 Pool
             </h2>
             <p className="mt-1 text-sm text-[#475569]">
-              Format setengah kompetisi · 2 tim teratas tiap pool lolos ke fase gugur.
+              2 tim teratas setiap pool (garis biru) otomatis lolos ke fase gugur.
             </p>
           </div>
 
-          <div className="inline-flex rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-1">
+          <div className="inline-flex rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-1">
             {(data.pools.length ? data.pools.map((p) => p.name) : ["Pool A", "Pool B", "Pool C", "Pool D"]).map(
               (name) => (
                 <button
                   key={name}
                   onClick={() => setActivePool(name)}
-                  className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition sm:text-sm ${
+                  className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition sm:text-sm ${
                     activePool === name
                       ? "bg-[#1D4ED8] text-white shadow-xs"
                       : "text-[#475569] hover:text-[#0F172A]"
@@ -205,7 +217,7 @@ export function PublicPortal({ initialData }: { initialData: PublicPortalData })
               <thead>
                 <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[12px] font-semibold uppercase tracking-[0.05em] text-[#475569]">
                   <th className="sticky left-0 z-10 w-14 bg-[#F8FAFC] px-4 py-3 text-center">Pos</th>
-                  <th className="sticky left-14 z-10 min-w-[180px] bg-[#F8FAFC] px-4 py-3">Tim</th>
+                  <th className="sticky left-14 z-10 min-w-[190px] bg-[#F8FAFC] px-4 py-3 shadow-[2px_0_4px_-2px_rgba(15,23,42,0.08)]">Tim</th>
                   <th className="px-3 py-3 text-center">Main</th>
                   <th className="px-3 py-3 text-center">M</th>
                   <th className="px-3 py-3 text-center">K</th>
@@ -219,25 +231,24 @@ export function PublicPortal({ initialData }: { initialData: PublicPortalData })
               <tbody className="divide-y divide-[#E2E8F0]">
                 {selectedPool && selectedPool.standings.length > 0 ? (
                   selectedPool.standings.map((row) => (
-                    <tr
-                      key={row.teamId}
-                      className={`hover:bg-[#F8FAFC] ${row.qualified ? "bg-white" : "bg-white"}`}
-                    >
+                    <tr key={row.teamId} className="group bg-white hover:bg-[#F8FAFC]">
                       <td
-                        className={`sticky left-0 z-10 bg-white px-4 py-3.5 text-center font-bold tabular-nums ${
-                          row.qualified ? "border-l-[3px] border-l-[#1D4ED8] text-[#1D4ED8]" : "border-l-[3px] border-l-transparent text-[#475569]"
+                        className={`sticky left-0 z-10 bg-white px-4 py-3.5 text-center font-bold tabular-nums group-hover:bg-[#F8FAFC] ${
+                          row.qualified
+                            ? "border-l-[3px] border-l-[#1D4ED8] text-[#1D4ED8]"
+                            : "border-l-[3px] border-l-transparent text-[#475569]"
                         }`}
                       >
                         {row.rank}
                       </td>
-                      <td className="sticky left-14 z-10 bg-white px-4 py-3.5">
+                      <td className="sticky left-14 z-10 bg-white px-4 py-3.5 shadow-[2px_0_4px_-2px_rgba(15,23,42,0.08)] group-hover:bg-[#F8FAFC]">
                         <div className="flex items-center gap-2.5">
-                          <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[#F1F5F9] text-[10px] font-bold text-[#0F172A]">
+                          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#F1F5F9] text-[10px] font-bold text-[#0F172A]">
                             {row.shortName}
                           </span>
-                          <span className="font-semibold text-[#0F172A]">{row.teamName}</span>
+                          <span className="truncate font-semibold text-[#0F172A]">{row.teamName}</span>
                           {row.qualified && (
-                            <span className="hidden rounded bg-[#EFF6FF] px-1.5 py-0.5 text-[10px] font-semibold text-[#1D4ED8] sm:inline">
+                            <span className="hidden rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-bold text-[#1D4ED8] sm:inline">
                               LOLOS
                             </span>
                           )}
@@ -271,28 +282,36 @@ export function PublicPortal({ initialData }: { initialData: PublicPortalData })
               </tbody>
             </table>
           </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 text-xs text-[#475569]">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-[#0F172A]">
-              <Info className="h-3.5 w-3.5 text-[#1D4ED8]" strokeWidth={1.75} />
-              Aturan Tie-Breaker (5 Tingkat):
-            </span>
-            <span>1. Jumlah Menang</span>
-            <span>2. Nilai (3/2/1/0)</span>
-            <span>3. Rasio Set</span>
-            <span>4. Rasio Poin</span>
-            <span>5. Head-to-Head</span>
+          <div className="grid gap-3 border-t border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3.5 text-xs text-[#475569] md:flex md:flex-wrap md:items-center md:justify-between">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-[#0F172A]">
+                <Info className="h-3.5 w-3.5 text-[#1D4ED8]" strokeWidth={1.75} />
+                Tie-Breaker:
+              </span>
+              <span>1. Menang</span>
+              <span>2. Nilai</span>
+              <span>3. Rasio Set</span>
+              <span>4. Rasio Poin</span>
+              <span>5. Head-to-Head</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium">
+              <span className="rounded bg-white px-2 py-0.5 border border-[#E2E8F0]">3-0 / 3-1 = <b>3 pt</b></span>
+              <span className="rounded bg-white px-2 py-0.5 border border-[#E2E8F0]">3-2 = <b>2 pt</b></span>
+              <span className="rounded bg-white px-2 py-0.5 border border-[#E2E8F0]">2-3 = <b>1 pt</b></span>
+              <span className="rounded bg-white px-2 py-0.5 border border-[#E2E8F0]">0-3 / 1-3 / WO = <b>0 pt</b></span>
+            </div>
           </div>
         </div>
       </section>
 
       {/* Schedule & Knockout Bracket */}
-      <section id="jadwal" className="mx-auto max-w-[1200px] px-4 pb-16 sm:px-6">
-        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <section id="jadwal" className="scroll-mt-20 mx-auto max-w-[1200px] px-4 pb-16 sm:px-6">
+        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="font-display text-[20px] font-bold tracking-[-0.02em] text-[#0F172A] sm:text-[24px]">
               Jadwal &amp; Hasil Pertandingan
             </h2>
-            <p className="mt-1 text-sm text-[#475569]">Klik pertandingan untuk melihat detail set dan starting line-up.</p>
+            <p className="mt-1 text-sm text-[#475569]">Klik kartu pertandingan untuk melihat rincian set dan starting line-up.</p>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {[
@@ -305,7 +324,7 @@ export function PublicPortal({ initialData }: { initialData: PublicPortalData })
               <button
                 key={f.id}
                 onClick={() => setScheduleFilter(f.id)}
-                className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+                className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
                   scheduleFilter === f.id
                     ? "border-[#1D4ED8] bg-[#EFF6FF] text-[#1D4ED8]"
                     : "border-[#E2E8F0] bg-white text-[#475569] hover:bg-[#F8FAFC]"
@@ -329,7 +348,10 @@ export function PublicPortal({ initialData }: { initialData: PublicPortalData })
 
         {/* Bagan Fase Gugur */}
         <div className="mt-10">
-          <h3 className="font-display mb-4 text-lg font-bold text-[#0F172A]">Bagan Fase Gugur (Knockout)</h3>
+          <div className="mb-4 flex items-center gap-2">
+            <Trophy className="h-5 w-5 text-[#1D4ED8]" strokeWidth={1.8} />
+            <h3 className="font-display text-lg font-bold text-[#0F172A]">Bagan Fase Gugur (Knockout)</h3>
+          </div>
           {knockoutMatches.length > 0 ? (
             <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
               {knockoutMatches.map((m) => (
@@ -337,16 +359,21 @@ export function PublicPortal({ initialData }: { initialData: PublicPortalData })
               ))}
             </div>
           ) : (
-            <div className="card-mahaputra p-6 text-sm text-[#475569]">
-              Bagan Perempat Final (1A vs 2B, 1B vs 2A, 1C vs 2D, 1D vs 2C) akan otomatis diisi oleh panitia setelah fase penyisihan selesai.
+            <div className="card-mahaputra grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-4">
+              {["QF 1 · 1A vs 2B", "QF 2 · 1B vs 2A", "QF 3 · 1C vs 2D", "QF 4 · 1D vs 2C"].map((label) => (
+                <div key={label} className="rounded-lg border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-3.5 text-center">
+                  <p className="text-xs font-bold text-[#0F172A]">{label}</p>
+                  <p className="mt-1 text-[11px] text-[#64748B]">Menunggu hasil akhir penyisihan</p>
+                </div>
+              ))}
             </div>
           )}
         </div>
       </section>
 
       {/* MVP & Top Scorer */}
-      <section id="mvp" className="mx-auto max-w-[1200px] px-4 pb-16 sm:px-6">
-        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <section id="mvp" className="scroll-mt-20 mx-auto max-w-[1200px] px-4 pb-16 sm:px-6">
+        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="font-display text-[20px] font-bold tracking-[-0.02em] text-[#0F172A] sm:text-[24px]">
               Pemain Terbaik (MVP &amp; Top Scorer)
@@ -356,10 +383,10 @@ export function PublicPortal({ initialData }: { initialData: PublicPortalData })
             </p>
           </div>
 
-          <div className="inline-flex rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-1">
+          <div className="inline-flex rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-1">
             <button
               onClick={() => setMvpTab("mvp")}
-              className={`rounded-md px-3.5 py-1.5 text-xs font-semibold sm:text-sm ${
+              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold sm:text-sm ${
                 mvpTab === "mvp" ? "bg-[#1D4ED8] text-white" : "text-[#475569]"
               }`}
             >
@@ -367,7 +394,7 @@ export function PublicPortal({ initialData }: { initialData: PublicPortalData })
             </button>
             <button
               onClick={() => setMvpTab("scorer")}
-              className={`rounded-md px-3.5 py-1.5 text-xs font-semibold sm:text-sm ${
+              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold sm:text-sm ${
                 mvpTab === "scorer" ? "bg-[#1D4ED8] text-white" : "text-[#475569]"
               }`}
             >
@@ -395,7 +422,13 @@ export function PublicPortal({ initialData }: { initialData: PublicPortalData })
                   activeRanking.slice(0, 10).map((row, idx) => (
                     <tr key={row.playerId} className="hover:bg-[#F8FAFC]">
                       <td className="px-4 py-3 text-center font-bold tabular-nums text-[#475569]">
-                        {idx + 1}
+                        {idx === 0 ? (
+                          <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A]">
+                            1
+                          </span>
+                        ) : (
+                          idx + 1
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2.5">
@@ -438,7 +471,7 @@ export function PublicPortal({ initialData }: { initialData: PublicPortalData })
       </section>
 
       {/* Profil Volly Mahaputra */}
-      <section id="profil" className="border-t border-[#E2E8F0] bg-white">
+      <section id="profil" className="scroll-mt-20 border-t border-[#E2E8F0] bg-white">
         <div className="mx-auto max-w-[1200px] px-4 py-16 sm:px-6">
           <div className="grid gap-8 lg:grid-cols-12">
             <div className="lg:col-span-6">
@@ -449,7 +482,7 @@ export function PublicPortal({ initialData }: { initialData: PublicPortalData })
                 {data.content.aboutBody}
               </p>
 
-              <div className="mt-6 space-y-2.5 text-sm text-[#475569]">
+              <div className="mt-6 space-y-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-sm text-[#475569]">
                 <div className="flex items-start gap-2.5">
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#1D4ED8]" strokeWidth={1.75} />
                   <div>
@@ -474,7 +507,7 @@ export function PublicPortal({ initialData }: { initialData: PublicPortalData })
                   href={data.tournament.thbPdfUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="mt-6 inline-flex items-center gap-2 rounded-lg border border-[#CBD5E1] bg-white px-4 py-2.5 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC]"
+                  className="mt-5 inline-flex items-center gap-2 rounded-xl border border-[#CBD5E1] bg-white px-4 py-2.5 text-sm font-semibold text-[#0F172A] hover:bg-[#F8FAFC]"
                 >
                   <FileDown className="h-4 w-4 text-[#1D4ED8]" strokeWidth={1.75} />
                   Unduh THB Voli Indoor (PDF)
@@ -484,16 +517,16 @@ export function PublicPortal({ initialData }: { initialData: PublicPortalData })
 
             <div className="lg:col-span-6">
               {data.content.mapsEmbedUrl ? (
-                <div className="card-mahaputra relative z-0 overflow-hidden isolate">
+                <div className="card-mahaputra relative z-0 isolate overflow-hidden">
                   <iframe
                     src={data.content.mapsEmbedUrl}
-                    className="h-[260px] w-full border-0"
+                    className="h-[280px] w-full border-0"
                     loading="lazy"
                     title="Lokasi GOR Volly Mahaputra"
                   />
                 </div>
               ) : (
-                <div className="card-mahaputra flex h-[260px] items-center justify-center bg-[#F8FAFC] text-sm text-[#64748B]">
+                <div className="card-mahaputra flex h-[280px] items-center justify-center bg-[#F8FAFC] text-sm text-[#64748B]">
                   Peta lokasi GOR belum diatur.
                 </div>
               )}
@@ -511,13 +544,15 @@ export function PublicPortal({ initialData }: { initialData: PublicPortalData })
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={item.imageUrl} alt={item.title} className="h-44 w-full object-cover" />
                     ) : (
-                      <div className="flex h-32 items-center justify-center bg-[#F8FAFC] bg-mahaputra-grid">
-                        <Trophy className="h-7 w-7 text-[#1D4ED8]/60" strokeWidth={1.5} />
+                      <div className="flex h-32 items-center justify-center border-b border-[#E2E8F0] bg-[#EFF6FF]/60 bg-mahaputra-grid">
+                        <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-white shadow-xs border border-[#DBEAFE]">
+                          <Award className="h-6 w-6 text-[#1D4ED8]" strokeWidth={1.65} />
+                        </span>
                       </div>
                     )}
                     <div className="p-4">
                       <p className="font-semibold text-[#0F172A]">{item.title}</p>
-                      {item.caption && <p className="mt-1 text-xs text-[#64748B]">{item.caption}</p>}
+                      {item.caption && <p className="mt-1 text-xs leading-relaxed text-[#64748B]">{item.caption}</p>}
                     </div>
                   </div>
                 ))}
@@ -548,9 +583,12 @@ export function PublicPortal({ initialData }: { initialData: PublicPortalData })
       </section>
 
       <footer className="border-t border-[#E2E8F0] bg-[#F8FAFC]">
-        <div className="mx-auto flex max-w-[1200px] flex-col items-center justify-between gap-3 px-4 py-6 text-xs text-[#64748B] sm:flex-row sm:px-6">
-          <p>© 2026 Volly Mahaputra. Regulasi THB Voli Indoor Revisi (Best of 5).</p>
-          <div className="flex items-center gap-4">
+        <div className="mx-auto flex max-w-[1200px] flex-col items-center justify-between gap-4 px-4 py-8 text-xs text-[#64748B] sm:flex-row sm:px-6">
+          <div className="flex flex-col items-center gap-2 sm:flex-row sm:gap-4">
+            <BrandLogo size="sm" showSubtitle={false} />
+            <span>© 2026 Volly Mahaputra · Regulasi THB Voli Indoor Revisi (Best of 5)</span>
+          </div>
+          <div className="flex items-center gap-4 font-medium">
             <Link href="/login" className="hover:text-[#0F172A]">Login Official / Wasit / Admin</Link>
             <Link href="/register" className="hover:text-[#0F172A]">Pendaftaran Tim</Link>
           </div>
@@ -563,10 +601,14 @@ export function PublicPortal({ initialData }: { initialData: PublicPortalData })
 function StatTile({ label, value, highlight = false }: { label: string; value: number; highlight?: boolean }) {
   return (
     <div className="card-mahaputra p-4 text-center">
-      <p className={`font-display text-2xl font-extrabold tabular-nums sm:text-3xl ${highlight ? "text-[#DC2626]" : "text-[#0F172A]"}`}>
+      <p
+        className={`font-display text-2xl font-extrabold tabular-nums sm:text-3xl ${
+          highlight ? "text-[#DC2626]" : "text-[#0F172A]"
+        }`}
+      >
         {value}
       </p>
-      <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.05em] text-[#64748B]">{label}</p>
+      <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.04em] text-[#64748B]">{label}</p>
     </div>
   );
 }
@@ -576,7 +618,7 @@ function LiveMatchCard({ match }: { match: MatchSummary }) {
     <Link href={`/matches/${match.id}`} className="card-mahaputra block p-5">
       <div className="flex items-center justify-between gap-2">
         <LiveBadge setNumber={match.currentSetNumber} />
-        <span className="text-xs font-medium text-[#64748B]">
+        <span className="rounded-md bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-semibold text-[#475569]">
           {match.poolName ?? match.matchLabel} · {match.court}
         </span>
       </div>
@@ -603,10 +645,23 @@ function LiveMatchCard({ match }: { match: MatchSummary }) {
         </div>
       </div>
 
+      {match.sets.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {match.sets.map((s) => (
+            <span
+              key={s.setNumber}
+              className="rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 text-[10px] font-semibold tabular-nums text-[#475569]"
+            >
+              S{s.setNumber}: {s.homePoints}-{s.awayPoints}
+            </span>
+          ))}
+        </div>
+      )}
+
       <div className="mt-4 flex items-center justify-between border-t border-[#E2E8F0] pt-3 text-xs font-semibold text-[#1D4ED8]">
         <span className="inline-flex items-center gap-1.5">
           <Users className="h-3.5 w-3.5" strokeWidth={1.75} />
-          Lihat Line-up &amp; Skor
+          Lihat Line-up &amp; Detail Skor
         </span>
         <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
       </div>
@@ -628,10 +683,22 @@ function MatchRowCard({ match }: { match: MatchSummary }) {
 
       <div className="mt-3 flex items-center justify-between gap-3">
         <div className="min-w-0 flex-1 space-y-1">
-          <p className={`truncate text-sm ${match.homeSets > match.awaySets && match.status === "finished" ? "font-bold text-[#0F172A]" : "font-medium text-[#334155]"}`}>
+          <p
+            className={`truncate text-sm ${
+              match.homeSets > match.awaySets && match.status === "finished"
+                ? "font-bold text-[#0F172A]"
+                : "font-medium text-[#334155]"
+            }`}
+          >
             {match.homeTeamName}
           </p>
-          <p className={`truncate text-sm ${match.awaySets > match.homeSets && match.status === "finished" ? "font-bold text-[#0F172A]" : "font-medium text-[#334155]"}`}>
+          <p
+            className={`truncate text-sm ${
+              match.awaySets > match.homeSets && match.status === "finished"
+                ? "font-bold text-[#0F172A]"
+                : "font-medium text-[#334155]"
+            }`}
+          >
             {match.awayTeamName}
           </p>
         </div>
@@ -643,7 +710,7 @@ function MatchRowCard({ match }: { match: MatchSummary }) {
       </div>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#F1F5F9] pt-2.5 text-xs text-[#64748B]">
-        <span>{setString || formatTime(match.scheduledAt)}</span>
+        <span className="tabular-nums">{setString || formatTime(match.scheduledAt)}</span>
         {match.potmPlayerName && <PotmBadge label={`POTM: ${match.potmPlayerName}`} />}
       </div>
     </Link>
