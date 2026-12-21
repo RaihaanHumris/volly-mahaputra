@@ -5,12 +5,13 @@ import { handleApiError, jsonError } from "@/lib/http";
 import { getPublicPortalData } from "@/lib/queries";
 import { buildKnockoutPairs } from "@/lib/tournament";
 
-export async function POST() {
+export async function POST(req: Request) {
   try {
     const session = await getSession();
     if (!session || session.role !== "admin") return jsonError("Forbidden", 403);
+    const body = await req.json().catch(() => ({})) as { tournamentId?: string };
 
-    const portal = await getPublicPortalData();
+    const portal = await getPublicPortalData(body.tournamentId);
     if (!portal.tournament) return jsonError("Turnamen belum dibuat.", 400);
 
     const topTwo: Record<string, [string, string]> = {};

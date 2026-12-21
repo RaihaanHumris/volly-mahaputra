@@ -7,23 +7,27 @@ import {
   ArrowRight,
   Calendar,
   CheckCircle2,
+  ExternalLink,
   FileText,
   History,
+  Layers,
   LayoutDashboard,
   Plus,
   Radio,
   Search,
   Shuffle,
   Star,
+  Trash2,
   Trophy,
   Users,
   X,
 } from "lucide-react";
-import type { MatchSummary, MvpRow, PoolWithStandings, SiteContent } from "@/lib/queries";
+import type { MatchSummary, MvpRow, PoolWithStandings, SiteContent, TournamentListItem } from "@/lib/queries";
 import { DashboardShell, KpiCard, type NavItem } from "@/components/DashboardShell";
 import { JerseyBadge, LiveBadge, PotmBadge, StatusBadge } from "@/components/StatusBadges";
 
 interface AdminOverview {
+  tournaments: TournamentListItem[];
   tournament: {
     id: string;
     name: string;
@@ -60,7 +64,7 @@ interface AdminOverview {
   }>;
 }
 
-type Tab = "overview" | "teams" | "matches" | "mvp" | "audit" | "cms";
+type Tab = "overview" | "tournaments" | "teams" | "matches" | "mvp" | "audit" | "cms";
 
 const ACTION_BADGE: Record<string, string> = {
   admin_override: "bg-[#FEF2F2] text-[#DC2626] border-[#FECACA]",
@@ -70,14 +74,24 @@ const ACTION_BADGE: Record<string, string> = {
   auto_draw: "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]",
   generate_schedule: "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]",
   generate_knockout: "bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]",
+  create_tournament: "bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]",
+  delete_tournament: "bg-[#FEF2F2] text-[#DC2626] border-[#FECACA]",
 };
 
 export default function AdminDashboardPage() {
   const [data, setData] = useState<AdminOverview | null>(null);
+  const [selectedTournamentId, setSelectedTournamentId] = useState<string>("");
   const [tab, setTab] = useState<Tab>("overview");
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+
+  // Create tournament modal
+  const [newTOpen, setNewTOpen] = useState(false);
+  const [ntName, setNtName] = useState("");
+  const [ntSeason, setNtSeason] = useState("2026");
+  const [ntStatus, setNtStatus] = useState<"draft" | "registration" | "active" | "finished">("registration");
+  const [ntThb, setNtThb] = useState("");
 
   // Filters
   const [teamQuery, setTeamQuery] = useState("");
@@ -112,10 +126,12 @@ export default function AdminDashboardPage() {
   const [tStatus, setTStatus] = useState<"draft" | "registration" | "active" | "finished">("active");
   const [tRosterLocked, setTRosterLocked] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (overrideTid?: string) => {
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/overview", { cache: "no-store" });
+      const tid = overrideTid !== undefined ? overrideTid : selectedTournamentId;
+      const qs = tid ? `?tournamentId=${encodeURIComponent(tid)}` : "";
+      const res = await fetch(`/api/admin/overview${qs}`, { cache: "no-store" });
       if (res.status === 401) {
         window.location.href = "/login";
         return;
@@ -126,6 +142,9 @@ export default function AdminDashboardPage() {
         return;
       }
       setData(json);
+      if (json.tournament?.id && (!tid || overrideTid !== undefined)) {
+        setSelectedTournamentId(json.tournament.id);
+      }
       setCms(json.content);
       setTName(json.tournament?.name ?? "");
       setTThb(json.tournament?.thbPdfUrl ?? "");
@@ -135,11 +154,12 @@ export default function AdminDashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [selectedTournamentId]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    void load("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function flash(msg: string) {
     setMessage(msg);
@@ -158,9 +178,52 @@ export default function AdminDashboardPage() {
     } else setError((await res.json()).error ?? "Gagal memperbarui tim.");
   }
 
+  async function createTournament(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/admin/tournaments", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: ntName, season: ntSeason, status: ntStatus, thbPdfUrl: ntThb }),
+    });
+    const json = await res.json();
+    if (res.ok) {
+      setNewTOpen(false);
+      setNtName("");
+      setNtThb("");
+      flash("Turnamen baru berhasil dibuat beserta 4 pool default.");
+      await load(json.tournament.id);
+    } else setError(json.error ?? "Gagal membuat turnamen.");
+  }
+
+  async function updateTournamentStatus(id: string, status: "draft" | "registration" | "active" | "finished") {
+    const res = await fetch(`/api/admin/tournaments/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status }),
+    });
+    if (res.ok) {
+      flash("Status turnamen diperbarui.");
+      await load();
+    } else setError((await res.json()).error ?? "Gagal memperbarui status turnamen.");
+  }
+
+  async function deleteTournament(id: string, name: string) {
+    if (!confirm(`Hapus turnamen "${name}" beserta seluruh tim dan jadwalnya?`)) return;
+    const res = await fetch(`/api/admin/tournaments/${id}`, { method: "DELETE" });
+    const json = await res.json();
+    if (res.ok) {
+      flash(`Turnamen "${name}" dihapus.`);
+      await load(id === selectedTournamentId ? "" : selectedTournamentId);
+    } else setError(json.error ?? "Gagal menghapus turnamen.");
+  }
+
   async function autoDraw() {
     if (!confirm("Acak ulang seluruh tim terverifikasi ke dalam 4 Pool?")) return;
-    const res = await fetch("/api/admin/pools/auto-draw", { method: "POST" });
+    const res = await fetch("/api/admin/pools/auto-draw", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tournamentId: data?.tournament?.id }),
+    });
     const json = await res.json();
     if (res.ok) {
       flash(`Auto-draw selesai (${json.assigned} tim terbagi merata).`);
@@ -169,7 +232,11 @@ export default function AdminDashboardPage() {
   }
 
   async function generateRoundRobin() {
-    const res = await fetch("/api/admin/matches/generate-round-robin", { method: "POST" });
+    const res = await fetch("/api/admin/matches/generate-round-robin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tournamentId: data?.tournament?.id }),
+    });
     const json = await res.json();
     if (res.ok) {
       flash(`Berhasil membuat ${json.created} jadwal penyisihan baru.`);
@@ -178,7 +245,11 @@ export default function AdminDashboardPage() {
   }
 
   async function generateKnockout() {
-    const res = await fetch("/api/admin/matches/generate-knockout", { method: "POST" });
+    const res = await fetch("/api/admin/matches/generate-knockout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tournamentId: data?.tournament?.id }),
+    });
     const json = await res.json();
     if (res.ok) {
       flash("Bagan Perempat Final otomatis dibuat dari klasemen 4 pool.");
@@ -192,6 +263,7 @@ export default function AdminDashboardPage() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        tournamentId: data?.tournament?.id,
         phase: cmPhase,
         matchLabel: cmLabel,
         homeTeamId: cmHomeId,
@@ -249,7 +321,7 @@ export default function AdminDashboardPage() {
     const res = await fetch("/api/admin/mvp", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ playerId }),
+      body: JSON.stringify({ tournamentId: data?.tournament?.id, playerId }),
     });
     if (res.ok) {
       flash("MVP Resmi Turnamen berhasil ditetapkan.");
@@ -264,6 +336,7 @@ export default function AdminDashboardPage() {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        tournamentId: data?.tournament?.id,
         tournamentName: tName,
         status: tStatus,
         thbPdfUrl: tThb,
@@ -305,6 +378,7 @@ export default function AdminDashboardPage() {
 
   const navItems: NavItem[] = [
     { id: "overview", label: "Ringkasan", icon: LayoutDashboard },
+    { id: "tournaments", label: "Daftar Turnamen", icon: Layers, badge: data?.tournaments.length },
     {
       id: "teams",
       label: "Tim & 4 Pool",
@@ -327,6 +401,10 @@ export default function AdminDashboardPage() {
       title: "Ringkasan Turnamen",
       subtitle: data?.tournament ? `${data.tournament.name} · Musim ${data.tournament.season}` : "Panel Kontrol Panitia Pusat",
     },
+    tournaments: {
+      title: "Manajemen Banyak Turnamen",
+      subtitle: "Buat, kelola, dan beralih antar turnamen bola voli dari satu panel.",
+    },
     teams: { title: "Manajemen Tim & 4 Pool", subtitle: "Verifikasi peserta, kunci roster, dan pembagian pool." },
     matches: { title: "Jadwal, Wasit & Override", subtitle: "Kelola jadwal penyisihan, fase gugur, dan koreksi skor darurat." },
     mvp: { title: "Pemain Terbaik (MVP)", subtitle: "Validasi peringkat otomatis dan tetapkan MVP resmi turnamen." },
@@ -342,24 +420,52 @@ export default function AdminDashboardPage() {
       navItems={navItems}
       activeId={tab}
       onSelect={(id) => setTab(id as Tab)}
-      onRefresh={load}
+      onRefresh={() => load()}
       refreshing={loading}
       headerAction={
-        tab === "matches" ? (
-          <button
-            onClick={() => {
-              if (verifiedTeams.length >= 2) {
-                setCmHomeId(verifiedTeams[0].id);
-                setCmAwayId(verifiedTeams[1].id);
-              }
-              setCreateOpen(true);
-            }}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3 text-xs font-semibold text-white hover:bg-[#1E40AF]"
-          >
-            <Plus className="h-4 w-4" />
-            <span className="hidden sm:inline">Tambah Laga</span>
-          </button>
-        ) : undefined
+        <div className="flex items-center gap-2">
+          {data && data.tournaments.length > 0 && (
+            <select
+              aria-label="Pilih turnamen aktif"
+              value={selectedTournamentId || data.tournament?.id || ""}
+              onChange={(e) => {
+                setSelectedTournamentId(e.target.value);
+                void load(e.target.value);
+              }}
+              className="hidden h-9 max-w-[210px] rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs font-semibold text-[#0F172A] sm:block"
+            >
+              {data.tournaments.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name} ({t.season})
+                </option>
+              ))}
+            </select>
+          )}
+          {tab === "tournaments" && (
+            <button
+              onClick={() => setNewTOpen(true)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3 text-xs font-semibold text-white hover:bg-[#1E40AF]"
+            >
+              <Plus className="h-4 w-4" />
+              <span className="hidden sm:inline">Turnamen Baru</span>
+            </button>
+          )}
+          {tab === "matches" && (
+            <button
+              onClick={() => {
+                if (verifiedTeams.length >= 2) {
+                  setCmHomeId(verifiedTeams[0].id);
+                  setCmAwayId(verifiedTeams[1].id);
+                }
+                setCreateOpen(true);
+              }}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3 text-xs font-semibold text-white hover:bg-[#1E40AF]"
+            >
+              <Plus className="h-4 w-4" />
+              <span className="hidden sm:inline">Tambah Laga</span>
+            </button>
+          )}
+        </div>
       }
     >
       {/* Inline error banner */}
@@ -587,6 +693,94 @@ export default function AdminDashboardPage() {
                     </li>
                   ))}
                 </ul>
+              </div>
+            </div>
+          )}
+
+          {/* TAB: TOURNAMENTS */}
+          {tab === "tournaments" && (
+            <div className="space-y-4">
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {data.tournaments.map((t) => {
+                  const isCurrent = t.id === data.tournament?.id;
+                  return (
+                    <div
+                      key={t.id}
+                      className={`flex flex-col justify-between rounded-xl border bg-white p-5 ${
+                        isCurrent ? "border-[#1D4ED8] ring-1 ring-[#1D4ED8]/20" : "border-[#E2E8F0]"
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="rounded-md bg-[#F1F5F9] px-2 py-0.5 text-[11px] font-bold text-[#475569]">
+                            Musim {t.season}
+                          </span>
+                          <select
+                            aria-label={`Status ${t.name}`}
+                            value={t.status}
+                            onChange={(e) => updateTournamentStatus(t.id, e.target.value as typeof t.status)}
+                            className="rounded-md border border-[#CBD5E1] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#0F172A]"
+                          >
+                            <option value="draft">Draft</option>
+                            <option value="registration">Pendaftaran</option>
+                            <option value="active">Aktif</option>
+                            <option value="finished">Selesai</option>
+                          </select>
+                        </div>
+                        <h3 className="mt-3 font-display text-base font-extrabold text-[#0F172A]">{t.name}</h3>
+                        <div className="mt-3 flex flex-wrap gap-3 text-xs text-[#64748B]">
+                          <span className="tabular-nums font-semibold text-[#0F172A]">{t.teamCount} Tim</span>
+                          <span className="tabular-nums font-semibold text-[#0F172A]">{t.matchCount} Laga</span>
+                          {t.liveCount > 0 && (
+                            <span className="font-bold text-[#DC2626]">{t.liveCount} LIVE</span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[#F1F5F9] pt-3">
+                        <button
+                          onClick={() => {
+                            setSelectedTournamentId(t.id);
+                            void load(t.id);
+                            setTab("overview");
+                          }}
+                          className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                            isCurrent
+                              ? "bg-[#EFF6FF] text-[#1D4ED8]"
+                              : "bg-[#1D4ED8] text-white hover:bg-[#1E40AF]"
+                          }`}
+                        >
+                          {isCurrent ? "Sedang Dikelola" : "Kelola"}
+                        </button>
+                        <Link
+                          href={`/?t=${t.id}`}
+                          target="_blank"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#CBD5E1] px-2.5 py-1.5 text-xs font-semibold text-[#475569] hover:bg-[#F8FAFC]"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                          Publik
+                        </Link>
+                        {data.tournaments.length > 1 && (
+                          <button
+                            onClick={() => deleteTournament(t.id, t.name)}
+                            className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] p-1.5 text-[#DC2626]"
+                            aria-label="Hapus turnamen"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+                <button
+                  onClick={() => setNewTOpen(true)}
+                  className="flex min-h-[180px] flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#CBD5E1] bg-white/60 p-6 text-center hover:border-[#1D4ED8] hover:bg-[#EFF6FF]/40"
+                >
+                  <Plus className="h-7 w-7 text-[#1D4ED8]" />
+                  <p className="mt-2 font-display text-sm font-bold text-[#0F172A]">Buat Turnamen Baru</p>
+                  <p className="mt-1 text-xs text-[#64748B]">Otomatis membuat Pool A–D siap pakai</p>
+                </button>
               </div>
             </div>
           )}
@@ -1074,6 +1268,79 @@ export default function AdminDashboardPage() {
           )}
         </>
       ) : null}
+
+      {/* Create Tournament Modal */}
+      {newTOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/40 p-4">
+          <form onSubmit={createTournament} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="font-display text-lg font-bold text-[#0F172A]">Buat Turnamen Baru</h2>
+              <button type="button" onClick={() => setNewTOpen(false)}>
+                <X className="h-5 w-5 text-[#64748B]" />
+              </button>
+            </div>
+            <div className="space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold">Nama Turnamen *</label>
+                <input
+                  required
+                  value={ntName}
+                  onChange={(e) => setNtName(e.target.value)}
+                  placeholder="Contoh: Maha Putra Junior Cup"
+                  className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold">Musim / Tahun *</label>
+                  <input
+                    required
+                    value={ntSeason}
+                    onChange={(e) => setNtSeason(e.target.value)}
+                    placeholder="2026"
+                    className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold">Status Awal</label>
+                  <select
+                    value={ntStatus}
+                    onChange={(e) => setNtStatus(e.target.value as typeof ntStatus)}
+                    className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm"
+                  >
+                    <option value="registration">Pendaftaran</option>
+                    <option value="draft">Draft</option>
+                    <option value="active">Aktif</option>
+                    <option value="finished">Selesai</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold">URL PDF THB (Opsional)</label>
+                <input
+                  type="url"
+                  value={ntThb}
+                  onChange={(e) => setNtThb(e.target.value)}
+                  placeholder="https://..."
+                  className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+            <div className="mt-5 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setNewTOpen(false)}
+                className="flex-1 rounded-lg border border-[#CBD5E1] py-2 text-sm font-semibold"
+              >
+                Batal
+              </button>
+              <button type="submit" className="flex-1 rounded-lg bg-[#1D4ED8] py-2 text-sm font-semibold text-white">
+                Buat Turnamen
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Override Modal */}
       {overrideMatch && (

@@ -23,12 +23,14 @@ export async function GET() {
         `SELECT m.id, m.match_label, m.phase, m.court, m.scheduled_at, m.status,
                 m.home_sets, m.away_sets, m.is_wo, m.potm_player_id,
                 m.lineup_locked_home, m.lineup_locked_away,
+                tr.name AS tournament_name, tr.season AS tournament_season,
                 p.name AS pool_name,
                 ht.name AS home_name, ht.short_name AS home_short,
                 at.name AS away_name, at.short_name AS away_short,
                 (SELECT COUNT(*)::int FROM match_lineups ml WHERE ml.match_id = m.id AND ml.team_id = m.home_team_id AND ml.role_in_match = 'starter') AS home_starters,
                 (SELECT COUNT(*)::int FROM match_lineups ml WHERE ml.match_id = m.id AND ml.team_id = m.away_team_id AND ml.role_in_match = 'starter') AS away_starters
          FROM matches m
+         JOIN tournaments tr ON tr.id = m.tournament_id
          JOIN teams ht ON ht.id = m.home_team_id
          JOIN teams at ON at.id = m.away_team_id
          LEFT JOIN pools p ON p.id = m.pool_id
@@ -40,6 +42,8 @@ export async function GET() {
       return NextResponse.json({
         matches: res.rows.map((m) => ({
           id: m.id,
+          tournamentName: m.tournament_name,
+          tournamentSeason: m.tournament_season,
           matchLabel: m.match_label,
           phase: m.phase,
           poolName: m.pool_name,

@@ -5,6 +5,7 @@ import { getSession } from "@/lib/auth";
 import { handleApiError, jsonError } from "@/lib/http";
 
 const schema = z.object({
+  tournamentId: z.string().uuid().optional(),
   playerId: z.string().uuid(),
 });
 
@@ -17,7 +18,9 @@ export async function POST(req: Request) {
 
     const pool = createPool();
     try {
-      const tRes = await pool.query(`SELECT id FROM tournaments ORDER BY created_at DESC LIMIT 1`);
+      const tRes = body.data.tournamentId
+        ? await pool.query(`SELECT id FROM tournaments WHERE id = $1`, [body.data.tournamentId])
+        : await pool.query(`SELECT id FROM tournaments ORDER BY created_at DESC LIMIT 1`);
       const tournamentId = tRes.rows[0]?.id as string | undefined;
       if (!tournamentId) return jsonError("Turnamen tidak ditemukan.", 404);
 
@@ -28,7 +31,7 @@ export async function POST(req: Request) {
       await pool.query(
         `INSERT INTO audit_logs (actor_user_id, action, reason, payload)
          VALUES ($1, 'finalize_mvp', 'Admin menetapkan MVP resmi turnamen', $2::jsonb)`,
-        [session.id, JSON.stringify({ playerId: body.data.playerId })]
+        [session.id, JSON.stringify({ tournamentId, playerId: body.data.playerId })]
       );
       return NextResponse.json({ ok: true });
     } finally {

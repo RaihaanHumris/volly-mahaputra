@@ -8,6 +8,8 @@ import { StatusBadge } from "@/components/StatusBadges";
 
 interface RefMatch {
   id: string;
+  tournamentName: string;
+  tournamentSeason: string;
   matchLabel: string | null;
   poolName: string | null;
   court: string;
@@ -114,7 +116,7 @@ export default function RefereeDashboardPage() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#64748B]">
                   <Calendar className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  {m.matchLabel ?? m.poolName} · {m.court}
+                  {m.tournamentName} · {m.matchLabel ?? m.poolName} · {m.court}
                 </span>
                 <StatusBadge status={m.status} isWo={m.isWo} />
               </div>

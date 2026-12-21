@@ -30,6 +30,9 @@ function formatTime(iso: string) {
 
 export function PublicPortal({ initialData }: { initialData: PublicPortalData }) {
   const [data, setData] = useState<PublicPortalData>(initialData);
+  const [selectedTournamentId, setSelectedTournamentId] = useState<string | undefined>(
+    initialData.tournament?.id
+  );
   const [activePool, setActivePool] = useState<string>(initialData.pools[0]?.name ?? "Pool A");
   const [scheduleFilter, setScheduleFilter] = useState<string>("all");
   const [mvpTab, setMvpTab] = useState<"mvp" | "scorer">("mvp");
@@ -38,7 +41,8 @@ export function PublicPortal({ initialData }: { initialData: PublicPortalData })
     if (!data.dbConfigured) return;
     const timer = setInterval(async () => {
       try {
-        const res = await fetch("/api/public/overview", { cache: "no-store" });
+        const qs = selectedTournamentId ? `?tournamentId=${encodeURIComponent(selectedTournamentId)}` : "";
+        const res = await fetch(`/api/public/overview${qs}`, { cache: "no-store" });
         if (res.ok) {
           const fresh: PublicPortalData = await res.json();
           setData(fresh);
@@ -48,7 +52,22 @@ export function PublicPortal({ initialData }: { initialData: PublicPortalData })
       }
     }, 1500);
     return () => clearInterval(timer);
-  }, [data.dbConfigured]);
+  }, [data.dbConfigured, selectedTournamentId]);
+
+  async function switchTournament(tournamentId: string) {
+    setSelectedTournamentId(tournamentId);
+    const url = new URL(window.location.href);
+    url.searchParams.set("t", tournamentId);
+    window.history.replaceState({}, "", url.toString());
+    const res = await fetch(`/api/public/overview?tournamentId=${encodeURIComponent(tournamentId)}`, {
+      cache: "no-store",
+    });
+    if (res.ok) {
+      const fresh: PublicPortalData = await res.json();
+      setData(fresh);
+      setActivePool(fresh.pools[0]?.name ?? "Pool A");
+    }
+  }
 
   const liveMatches = data.matches.filter((m) => m.status === "live");
   const poolMatches = data.matches.filter((m) => m.phase === "pool");
@@ -94,19 +113,38 @@ export function PublicPortal({ initialData }: { initialData: PublicPortalData })
       <section className="mx-auto max-w-[1200px] px-4 pt-12 pb-10 sm:px-6 sm:pt-16 sm:pb-12">
         <div className="grid items-end gap-8 lg:grid-cols-12">
           <div className="lg:col-span-8">
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#E2E8F0] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#475569] shadow-2xs">
-              <Radio className="h-3.5 w-3.5 text-[#1D4ED8]" strokeWidth={1.85} />
-              {data.tournament
-                ? `${data.tournament.name} · Musim ${data.tournament.season}`
-                : "Musim Kompetisi 2026"}
-              <span className="h-1 w-1 rounded-full bg-[#CBD5E1]" />
-              <span className="font-bold text-[#15803D] uppercase">
-                {data.tournament?.status === "finished"
-                  ? "Selesai"
-                  : data.tournament?.status === "registration"
-                  ? "Pendaftaran"
-                  : "Aktif"}
-              </span>
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[#E2E8F0] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#475569] shadow-2xs">
+                <Radio className="h-3.5 w-3.5 text-[#1D4ED8]" strokeWidth={1.85} />
+                {data.tournament
+                  ? `${data.tournament.name} · Musim ${data.tournament.season}`
+                  : "Musim Kompetisi 2026"}
+                <span className="h-1 w-1 rounded-full bg-[#CBD5E1]" />
+                <span className="font-bold text-[#15803D] uppercase">
+                  {data.tournament?.status === "finished"
+                    ? "Selesai"
+                    : data.tournament?.status === "registration"
+                    ? "Pendaftaran"
+                    : data.tournament?.status === "draft"
+                    ? "Draft"
+                    : "Aktif"}
+                </span>
+              </div>
+
+              {data.tournaments.length > 1 && (
+                <select
+                  aria-label="Pilih turnamen"
+                  value={selectedTournamentId ?? data.tournament?.id ?? ""}
+                  onChange={(e) => switchTournament(e.target.value)}
+                  className="rounded-full border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F172A] shadow-2xs outline-none focus:border-[#1D4ED8]"
+                >
+                  {data.tournaments.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name} ({t.season})
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
             <h1 className="font-display text-[32px] leading-[1.1] font-extrabold tracking-[-0.03em] text-[#0F172A] sm:text-[48px]">
               {data.content.heroTitle}

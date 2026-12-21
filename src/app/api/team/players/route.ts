@@ -6,6 +6,7 @@ import { handleApiError, jsonError } from "@/lib/http";
 import { POSITIONS } from "@/lib/tournament";
 
 const schema = z.object({
+  tournamentId: z.string().uuid().optional(),
   fullName: z.string().min(2).max(80),
   jerseyNumber: z.coerce.number().int().min(1).max(99),
   position: z.enum(POSITIONS),
@@ -23,14 +24,23 @@ export async function POST(req: Request) {
 
     const pool = createPool();
     try {
-      const teamRes = await pool.query(
-        `SELECT tm.id, tm.roster_locked, tr.roster_locked AS tournament_locked
-         FROM teams tm
-         JOIN tournaments tr ON tr.id = tm.tournament_id
-         WHERE tm.manager_user_id = $1
-         ORDER BY tm.created_at DESC LIMIT 1`,
-        [session.id]
-      );
+      const teamRes = body.data.tournamentId
+        ? await pool.query(
+            `SELECT tm.id, tm.roster_locked, tr.roster_locked AS tournament_locked
+             FROM teams tm
+             JOIN tournaments tr ON tr.id = tm.tournament_id
+             WHERE tm.manager_user_id = $1 AND tm.tournament_id = $2
+             LIMIT 1`,
+            [session.id, body.data.tournamentId]
+          )
+        : await pool.query(
+            `SELECT tm.id, tm.roster_locked, tr.roster_locked AS tournament_locked
+             FROM teams tm
+             JOIN tournaments tr ON tr.id = tm.tournament_id
+             WHERE tm.manager_user_id = $1
+             ORDER BY tm.created_at DESC LIMIT 1`,
+            [session.id]
+          );
       const team = teamRes.rows[0];
       if (!team) return jsonError("Tim belum terdaftar.", 404);
       if ((team.roster_locked || team.tournament_locked) && session.role !== "admin") {

@@ -3,14 +3,17 @@ import { createPool } from "@/db";
 import { getSession } from "@/lib/auth";
 import { handleApiError, jsonError } from "@/lib/http";
 
-export async function POST() {
+export async function POST(req: Request) {
   try {
     const session = await getSession();
     if (!session || session.role !== "admin") return jsonError("Forbidden", 403);
+    const body = await req.json().catch(() => ({})) as { tournamentId?: string };
 
     const pool = createPool();
     try {
-      const tRes = await pool.query(`SELECT id FROM tournaments ORDER BY created_at DESC LIMIT 1`);
+      const tRes = body.tournamentId
+        ? await pool.query(`SELECT id FROM tournaments WHERE id = $1`, [body.tournamentId])
+        : await pool.query(`SELECT id FROM tournaments ORDER BY created_at DESC LIMIT 1`);
       const tournamentId = tRes.rows[0]?.id as string | undefined;
       if (!tournamentId) return jsonError("Turnamen belum dibuat.", 400);
 
@@ -32,7 +35,6 @@ export async function POST() {
         [tournamentId]
       );
       const teamIds = teamsRes.rows.map((r) => r.id as string);
-      // Fisher-Yates shuffle for fair draw
       for (let i = teamIds.length - 1; i > 0; i -= 1) {
         const j = Math.floor(Math.random() * (i + 1));
         [teamIds[i], teamIds[j]] = [teamIds[j], teamIds[i]];

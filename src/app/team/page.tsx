@@ -16,7 +16,8 @@ import { DashboardShell, KpiCard, type NavItem } from "@/components/DashboardShe
 import { JerseyBadge, StatusBadge } from "@/components/StatusBadges";
 
 interface TeamData {
-  tournament: { id: string; name: string; season: string; rosterLocked: boolean } | null;
+  tournaments: Array<{ id: string; name: string; season: string; status: string; rosterLocked: boolean }>;
+  tournament: { id: string; name: string; season: string; status: string; rosterLocked: boolean } | null;
   team: {
     id: string;
     name: string;
@@ -53,6 +54,7 @@ interface TeamData {
 
 export default function TeamDashboardPage() {
   const [data, setData] = useState<TeamData | null>(null);
+  const [selectedTournamentId, setSelectedTournamentId] = useState<string>("");
   const [tab, setTab] = useState<"roster" | "schedule">("roster");
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -71,10 +73,12 @@ export default function TeamDashboardPage() {
   const [position, setPosition] = useState<string>(POSITIONS[0]);
   const [isCaptain, setIsCaptain] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (overrideTid?: string) => {
     setLoading(true);
     try {
-      const res = await fetch("/api/team/me", { cache: "no-store" });
+      const tid = overrideTid ?? selectedTournamentId;
+      const qs = tid ? `?tournamentId=${encodeURIComponent(tid)}` : "";
+      const res = await fetch(`/api/team/me${qs}`, { cache: "no-store" });
       if (res.status === 401) {
         window.location.href = "/login";
         return;
@@ -83,16 +87,18 @@ export default function TeamDashboardPage() {
       if (!res.ok) setError(json.error ?? "Gagal memuat data tim.");
       else {
         setData(json);
+        if (!tid && json.tournament?.id) setSelectedTournamentId(json.tournament.id);
         setError(null);
       }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [selectedTournamentId]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    void load("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function flash(msg: string) {
     setMessage(msg);
@@ -105,7 +111,14 @@ export default function TeamDashboardPage() {
     const res = await fetch("/api/team/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: teamName, shortName, contactPhone, logoUrl, paymentProofUrl }),
+      body: JSON.stringify({
+        tournamentId: selectedTournamentId || data?.tournament?.id,
+        name: teamName,
+        shortName,
+        contactPhone,
+        logoUrl,
+        paymentProofUrl,
+      }),
     });
     const json = await res.json();
     if (!res.ok) setError(json.error ?? "Gagal mendaftarkan tim.");
@@ -122,6 +135,7 @@ export default function TeamDashboardPage() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        tournamentId: selectedTournamentId || data?.tournament?.id,
         fullName,
         jerseyNumber: Number(jerseyNumber),
         position,
@@ -161,8 +175,27 @@ export default function TeamDashboardPage() {
       navItems={navItems}
       activeId={tab}
       onSelect={(id) => setTab(id as "roster" | "schedule")}
-      onRefresh={load}
+      onRefresh={() => load()}
       refreshing={loading}
+      headerAction={
+        data?.tournaments && data.tournaments.length > 1 ? (
+          <select
+            aria-label="Pilih turnamen"
+            value={selectedTournamentId || data.tournament?.id || ""}
+            onChange={(e) => {
+              setSelectedTournamentId(e.target.value);
+              load(e.target.value);
+            }}
+            className="h-9 max-w-[180px] rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs font-semibold text-[#0F172A] sm:max-w-[240px]"
+          >
+            {data.tournaments.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name} ({t.season})
+              </option>
+            ))}
+          </select>
+        ) : undefined
+      }
     >
       {error && (
         <div className="mb-4 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-sm font-medium text-[#DC2626]">

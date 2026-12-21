@@ -5,7 +5,7 @@ import { handleApiError, jsonError } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
     const session = await getSession();
     if (!session) return jsonError("Unauthorized", 401);
@@ -13,12 +13,32 @@ export async function GET() {
       return jsonError("Akses khusus Manajer Tim.", 403);
     }
 
+    const url = new URL(req.url);
+    const requestedTournamentId = url.searchParams.get("tournamentId") || undefined;
+
     const pool = createPool();
     try {
-      const tRes = await pool.query(`SELECT * FROM tournaments ORDER BY created_at DESC LIMIT 1`);
-      const tournament = tRes.rows[0] ?? null;
+      const tListRes = await pool.query(
+        `SELECT id, name, season, status, roster_locked
+         FROM tournaments
+         ORDER BY CASE status WHEN 'active' THEN 0 WHEN 'registration' THEN 1 WHEN 'draft' THEN 2 ELSE 3 END,
+                  created_at DESC`
+      );
+      const tournaments = tListRes.rows.map((r) => ({
+        id: r.id as string,
+        name: r.name as string,
+        season: r.season as string,
+        status: r.status as string,
+        rosterLocked: Boolean(r.roster_locked),
+      }));
+
+      const tournament =
+        (requestedTournamentId ? tListRes.rows.find((r) => r.id === requestedTournamentId) : undefined) ??
+        tListRes.rows[0] ??
+        null;
+
       if (!tournament) {
-        return NextResponse.json({ tournament: null, team: null, players: [], matches: [] });
+        return NextResponse.json({ tournaments: [], tournament: null, team: null, players: [], matches: [] });
       }
 
       const teamRes = await pool.query(
@@ -32,10 +52,12 @@ export async function GET() {
       const team = teamRes.rows[0] ?? null;
       if (!team) {
         return NextResponse.json({
+          tournaments,
           tournament: {
             id: tournament.id,
             name: tournament.name,
             season: tournament.season,
+            status: tournament.status,
             rosterLocked: Boolean(tournament.roster_locked),
           },
           team: null,
@@ -68,10 +90,12 @@ export async function GET() {
       ]);
 
       return NextResponse.json({
+        tournaments,
         tournament: {
           id: tournament.id,
           name: tournament.name,
           season: tournament.season,
+          status: tournament.status,
           rosterLocked: Boolean(tournament.roster_locked),
         },
         team: {

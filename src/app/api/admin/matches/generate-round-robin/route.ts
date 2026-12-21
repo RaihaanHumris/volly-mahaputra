@@ -4,14 +4,17 @@ import { getSession } from "@/lib/auth";
 import { handleApiError, jsonError } from "@/lib/http";
 import { generateRoundRobinPairs } from "@/lib/tournament";
 
-export async function POST() {
+export async function POST(req: Request) {
   try {
     const session = await getSession();
     if (!session || session.role !== "admin") return jsonError("Forbidden", 403);
+    const body = await req.json().catch(() => ({})) as { tournamentId?: string };
 
     const pool = createPool();
     try {
-      const tRes = await pool.query(`SELECT id FROM tournaments ORDER BY created_at DESC LIMIT 1`);
+      const tRes = body.tournamentId
+        ? await pool.query(`SELECT id FROM tournaments WHERE id = $1`, [body.tournamentId])
+        : await pool.query(`SELECT id FROM tournaments ORDER BY created_at DESC LIMIT 1`);
       const tournamentId = tRes.rows[0]?.id as string | undefined;
       if (!tournamentId) return jsonError("Turnamen belum dibuat.", 400);
 

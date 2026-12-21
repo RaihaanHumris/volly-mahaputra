@@ -5,6 +5,7 @@ import { getSession } from "@/lib/auth";
 import { handleApiError, jsonError } from "@/lib/http";
 
 const schema = z.object({
+  tournamentId: z.string().uuid().optional(),
   name: z.string().min(2).max(80),
   shortName: z.string().min(2).max(6).optional(),
   logoUrl: z.string().url().optional().or(z.literal("")),
@@ -25,10 +26,12 @@ export async function POST(req: Request) {
 
     const pool = createPool();
     try {
-      let tRes = await pool.query(`SELECT id FROM tournaments ORDER BY created_at DESC LIMIT 1`);
+      let tRes = body.data.tournamentId
+        ? await pool.query(`SELECT id FROM tournaments WHERE id = $1`, [body.data.tournamentId])
+        : await pool.query(`SELECT id FROM tournaments ORDER BY created_at DESC LIMIT 1`);
       if (!tRes.rows[0]) {
         tRes = await pool.query(
-          `INSERT INTO tournaments (name, season, status) VALUES ('Mahaputra Cup Voli Indoor', '2026', 'registration') RETURNING id`
+          `INSERT INTO tournaments (name, season, status) VALUES ('Mahaputra Ende Cup Voli Indoor', '2026', 'registration') RETURNING id`
         );
       }
       const tournamentId = tRes.rows[0].id as string;
@@ -38,7 +41,7 @@ export async function POST(req: Request) {
         [session.id, tournamentId]
       );
       if (existing.rows[0]) {
-        return jsonError("Akun Anda sudah mendaftarkan satu tim.", 409);
+        return jsonError("Akun Anda sudah mendaftarkan satu tim di turnamen ini.", 409);
       }
 
       const derivedShort =

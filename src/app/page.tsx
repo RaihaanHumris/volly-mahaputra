@@ -5,8 +5,13 @@ import { getPublicPortalData } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
-export default async function HomePage() {
-  const [user, data] = await Promise.all([getSession(), getPublicPortalData()]);
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ t?: string }>;
+}) {
+  const { t } = await searchParams;
+  const [user, data] = await Promise.all([getSession(), getPublicPortalData(t)]);
   return (
     <>
       <Navbar user={user} />

@@ -79,8 +79,23 @@ export interface PoolWithStandings {
   standings: StandingRow[];
 }
 
+export interface TournamentListItem {
+  id: string;
+  name: string;
+  season: string;
+  status: "draft" | "registration" | "active" | "finished";
+  thbPdfUrl: string | null;
+  rosterLocked: boolean;
+  officialMvpPlayerId: string | null;
+  teamCount: number;
+  matchCount: number;
+  liveCount: number;
+  createdAt: string;
+}
+
 export interface PublicPortalData {
   dbConfigured: boolean;
+  tournaments: TournamentListItem[];
   tournament: {
     id: string;
     name: string;
@@ -117,10 +132,11 @@ export const DEFAULT_CONTENT: SiteContent = {
   gallery: [],
 };
 
-export async function getPublicPortalData(): Promise<PublicPortalData> {
+export async function getPublicPortalData(selectedTournamentId?: string): Promise<PublicPortalData> {
   if (!isDbConfigured()) {
     return {
       dbConfigured: false,
+      tournaments: [],
       tournament: null,
       content: DEFAULT_CONTENT,
       pools: [],
@@ -133,12 +149,37 @@ export async function getPublicPortalData(): Promise<PublicPortalData> {
 
   const pool = createPool();
   try {
-    const [tRes, cRes] = await Promise.all([
-      pool.query(`SELECT * FROM tournaments ORDER BY created_at DESC LIMIT 1`),
+    const [tListRes, cRes] = await Promise.all([
+      pool.query(
+        `SELECT tr.*,
+                (SELECT COUNT(*)::int FROM teams tm WHERE tm.tournament_id = tr.id) AS team_count,
+                (SELECT COUNT(*)::int FROM matches m WHERE m.tournament_id = tr.id) AS match_count,
+                (SELECT COUNT(*)::int FROM matches m WHERE m.tournament_id = tr.id AND m.status = 'live') AS live_count
+         FROM tournaments tr
+         ORDER BY CASE tr.status WHEN 'active' THEN 0 WHEN 'registration' THEN 1 WHEN 'draft' THEN 2 ELSE 3 END,
+                  tr.created_at DESC`
+      ),
       pool.query(`SELECT * FROM site_content WHERE id = 1`),
     ]);
 
-    const tRow = tRes.rows[0];
+    const tournaments: TournamentListItem[] = tListRes.rows.map((r) => ({
+      id: r.id as string,
+      name: r.name as string,
+      season: r.season as string,
+      status: r.status as TournamentListItem["status"],
+      thbPdfUrl: (r.thb_pdf_url ?? null) as string | null,
+      rosterLocked: Boolean(r.roster_locked),
+      officialMvpPlayerId: (r.official_mvp_player_id ?? null) as string | null,
+      teamCount: r.team_count as number,
+      matchCount: r.match_count as number,
+      liveCount: r.live_count as number,
+      createdAt: new Date(r.created_at).toISOString(),
+    }));
+
+    const tRow =
+      (selectedTournamentId
+        ? tListRes.rows.find((r) => r.id === selectedTournamentId)
+        : undefined) ?? tListRes.rows[0];
     const cRow = cRes.rows[0];
     const content: SiteContent = cRow
       ? {
@@ -161,6 +202,7 @@ export async function getPublicPortalData(): Promise<PublicPortalData> {
     if (!tRow) {
       return {
         dbConfigured: true,
+        tournaments: [],
         tournament: null,
         content,
         pools: [],
@@ -364,6 +406,7 @@ export async function getPublicPortalData(): Promise<PublicPortalData> {
 
     return {
       dbConfigured: true,
+      tournaments,
       tournament: {
         id: tRow.id,
         name: tRow.name,

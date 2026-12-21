@@ -5,6 +5,7 @@ import { getSession } from "@/lib/auth";
 import { handleApiError, jsonError } from "@/lib/http";
 
 const schema = z.object({
+  tournamentId: z.string().uuid().optional(),
   tournamentName: z.string().min(2).max(120).optional(),
   season: z.string().min(2).max(20).optional(),
   status: z.enum(["draft", "registration", "active", "finished"]).optional(),
@@ -71,7 +72,9 @@ export async function PUT(req: Request) {
       );
 
       if (body.data.tournamentName || body.data.status || body.data.rosterLocked !== undefined || body.data.thbPdfUrl !== undefined) {
-        const tRes = await pool.query(`SELECT id FROM tournaments ORDER BY created_at DESC LIMIT 1`);
+        const tRes = body.data.tournamentId
+          ? await pool.query(`SELECT id FROM tournaments WHERE id = $1`, [body.data.tournamentId])
+          : await pool.query(`SELECT id FROM tournaments ORDER BY created_at DESC LIMIT 1`);
         if (tRes.rows[0]) {
           await pool.query(
             `UPDATE tournaments
