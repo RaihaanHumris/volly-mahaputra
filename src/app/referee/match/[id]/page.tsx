@@ -2,19 +2,51 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
   MoreVertical,
   Play,
+  Printer,
   RefreshCw,
   Star,
   Undo2,
+  Wifi,
+  WifiOff,
   X,
 } from "lucide-react";
 import type { MatchDetailData } from "@/lib/queries";
 import { JerseyBadge } from "@/components/StatusBadges";
+
+interface QueuedPoint {
+  clientEventId: string;
+  scoringTeamId: string;
+  eventType?: "point" | "opponent_error";
+  playerId?: string | null;
+  createdAt: number;
+}
+
+function getQueueKey(matchId: string) {
+  return `mahaputra_offline_queue_${matchId}`;
+}
+
+function readQueue(matchId: string): QueuedPoint[] {
+  try {
+    const raw = localStorage.getItem(getQueueKey(matchId));
+    return raw ? (JSON.parse(raw) as QueuedPoint[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeQueue(matchId: string, queue: QueuedPoint[]) {
+  try {
+    localStorage.setItem(getQueueKey(matchId), JSON.stringify(queue));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 export default function RefereeScoringPage() {
   const { id } = useParams<{ id: string }>();
@@ -23,8 +55,19 @@ export default function RefereeScoringPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Offline-friendly optimistic scoring & retry queue
+  const [isOnline, setIsOnline] = useState(true);
+  const [queueCount, setQueueCount] = useState(0);
+  const [syncing, setSyncing] = useState(false);
+  const [optimisticDelta, setOptimisticDelta] = useState({ home: 0, away: 0 });
+  const flushingRef = useRef(false);
+
   // 2-step quick scoring bottom sheet
-  const [pendingEvent, setPendingEvent] = useState<{ eventId: string; scoringTeamId: string } | null>(null);
+  const [pendingEvent, setPendingEvent] = useState<{
+    eventId?: string;
+    clientEventId: string;
+    scoringTeamId: string;
+  } | null>(null);
 
   // Modals / menu
   const [menuOpen, setMenuOpen] = useState(false);
@@ -40,21 +83,98 @@ export default function RefereeScoringPage() {
   const [potmId, setPotmId] = useState("");
 
   const load = useCallback(async () => {
-    const res = await fetch(`/api/matches/${id}`, { cache: "no-store" });
-    if (res.ok) {
-      const json: MatchDetailData = await res.json();
-      setData(json);
-      setError(null);
-      if (!woWinnerId) setWoWinnerId(json.match.homeTeamId);
-    } else {
-      const json = await res.json();
-      setError(json.error ?? "Gagal memuat laga.");
+    try {
+      const res = await fetch(`/api/matches/${id}`, { cache: "no-store" });
+      if (res.ok) {
+        const json: MatchDetailData = await res.json();
+        setData(json);
+        setError(null);
+        if (!woWinnerId) setWoWinnerId(json.match.homeTeamId);
+      } else {
+        const json = await res.json();
+        setError(json.error ?? "Gagal memuat laga.");
+      }
+    } catch {
+      setIsOnline(false);
     }
   }, [id, woWinnerId]);
 
+  const flushQueue = useCallback(async () => {
+    if (flushingRef.current) return;
+    const queue = readQueue(id);
+    setQueueCount(queue.length);
+    if (queue.length === 0) return;
+
+    flushingRef.current = true;
+    setSyncing(true);
+    try {
+      const remaining: QueuedPoint[] = [];
+      let failed = false;
+      for (const item of queue) {
+        if (failed) {
+          remaining.push(item);
+          continue;
+        }
+        try {
+          const res = await fetch(`/api/referee/matches/${id}/point`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              scoringTeamId: item.scoringTeamId,
+              clientEventId: item.clientEventId,
+              eventType: item.eventType,
+              playerId: item.playerId,
+            }),
+          });
+          if (!res.ok && res.status >= 500) {
+            failed = true;
+            remaining.push(item);
+          }
+          // 4xx (e.g. match finished) or 2xx removes the item so the queue never gets stuck
+        } catch {
+          failed = true;
+          remaining.push(item);
+          setIsOnline(false);
+        }
+      }
+      writeQueue(id, remaining);
+      setQueueCount(remaining.length);
+      if (!failed) {
+        setIsOnline(true);
+        setOptimisticDelta({ home: 0, away: 0 });
+        await load();
+      }
+    } finally {
+      flushingRef.current = false;
+      setSyncing(false);
+    }
+  }, [id, load]);
+
   useEffect(() => {
-    load();
-  }, [load]);
+    setIsOnline(navigator.onLine);
+    setQueueCount(readQueue(id).length);
+    void load();
+
+    const onOnline = () => {
+      setIsOnline(true);
+      void flushQueue();
+    };
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+
+    const retryTimer = setInterval(() => {
+      if (readQueue(id).length > 0 && navigator.onLine) {
+        void flushQueue();
+      }
+    }, 4000);
+
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+      clearInterval(retryTimer);
+    };
+  }, [id, load, flushQueue]);
 
   async function startMatch() {
     setBusy(true);
@@ -70,24 +190,50 @@ export default function RefereeScoringPage() {
   }
 
   async function addPoint(scoringTeamId: string) {
-    if (busy || !data) return;
-    setBusy(true);
+    if (!data) return;
+    const isHome = scoringTeamId === data.match.homeTeamId;
+    const clientEventId = crypto.randomUUID();
+
+    // Optimistic UI update (0ms lag on referee screen even in weak GOR signal)
+    setOptimisticDelta((prev) => ({
+      home: prev.home + (isHome ? 1 : 0),
+      away: prev.away + (isHome ? 0 : 1),
+    }));
+    setPendingEvent({ clientEventId, scoringTeamId });
     setError(null);
+
     try {
       const res = await fetch(`/api/referee/matches/${id}/point`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ scoringTeamId }),
+        body: JSON.stringify({ scoringTeamId, clientEventId }),
       });
-      const json = await res.json();
       if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        if (res.status >= 500) throw new Error("server_error");
+        setOptimisticDelta((prev) => ({
+          home: Math.max(0, prev.home - (isHome ? 1 : 0)),
+          away: Math.max(0, prev.away - (isHome ? 0 : 1)),
+        }));
+        setPendingEvent(null);
         setError(json.error ?? "Gagal menambah poin.");
         return;
       }
-      setPendingEvent({ eventId: json.eventId, scoringTeamId });
+      const json = await res.json();
+      setIsOnline(true);
+      setPendingEvent({ eventId: json.eventId, clientEventId, scoringTeamId });
+      setOptimisticDelta((prev) => ({
+        home: Math.max(0, prev.home - (isHome ? 1 : 0)),
+        away: Math.max(0, prev.away - (isHome ? 0 : 1)),
+      }));
       await load();
-    } finally {
-      setBusy(false);
+    } catch {
+      // Queue locally for automatic retry when connection returns
+      setIsOnline(false);
+      const q = readQueue(id);
+      q.push({ clientEventId, scoringTeamId, createdAt: Date.now() });
+      writeQueue(id, q);
+      setQueueCount(q.length);
     }
   }
 
@@ -95,16 +241,46 @@ export default function RefereeScoringPage() {
     if (!pendingEvent) return;
     const ev = pendingEvent;
     setPendingEvent(null);
-    await fetch(`/api/referee/matches/${id}/point/${ev.eventId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ eventType, playerId }),
-    });
-    await load();
+
+    if (ev.eventId) {
+      try {
+        await fetch(`/api/referee/matches/${id}/point/${ev.eventId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ eventType, playerId }),
+        });
+        await load();
+      } catch {
+        setIsOnline(false);
+      }
+    } else {
+      // Still sitting in offline queue: enrich queued item with player attribution
+      const q = readQueue(id);
+      const target = q.find((x) => x.clientEventId === ev.clientEventId);
+      if (target) {
+        target.eventType = eventType;
+        target.playerId = playerId;
+        writeQueue(id, q);
+      }
+    }
   }
 
   async function undoPoint() {
     if (busy) return;
+    const q = readQueue(id);
+    if (q.length > 0 && data) {
+      const popped = q.pop()!;
+      writeQueue(id, q);
+      setQueueCount(q.length);
+      const isHome = popped.scoringTeamId === data.match.homeTeamId;
+      setOptimisticDelta((prev) => ({
+        home: Math.max(0, prev.home - (isHome ? 1 : 0)),
+        away: Math.max(0, prev.away - (isHome ? 0 : 1)),
+      }));
+      setPendingEvent(null);
+      return;
+    }
+
     setBusy(true);
     setError(null);
     try {
@@ -181,7 +357,7 @@ export default function RefereeScoringPage() {
 
   if (!data) {
     return (
-      <div className="flex h-[100dvh] items-center justify-center bg-mahaputra-grid p-4 text-sm text-[#475569]">
+      <div className="bg-mahaputra-grid flex h-[100dvh] items-center justify-center p-4 text-sm text-[#475569]">
         {error ?? "Memuat panel scoring..."}
       </div>
     );
@@ -225,6 +401,21 @@ export default function RefereeScoringPage() {
         </div>
 
         <div className="relative flex items-center gap-1.5">
+          {/* Online / Offline Queue Pill */}
+          <button
+            type="button"
+            onClick={() => void flushQueue()}
+            title="Status koneksi & sinkronisasi offline"
+            className={`inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[10px] font-bold ${
+              !isOnline || queueCount > 0
+                ? "border border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]"
+                : "border border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
+            }`}
+          >
+            {isOnline ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
+            {syncing ? "Sync..." : queueCount > 0 ? `Antre ${queueCount}` : isOnline ? "Online" : "Offline"}
+          </button>
+
           {match.status === "live" && (
             <button
               onClick={undoPoint}
@@ -244,7 +435,7 @@ export default function RefereeScoringPage() {
           </button>
 
           {menuOpen && (
-            <div className="absolute right-0 top-11 z-40 w-48 rounded-xl border border-[#E2E8F0] bg-white p-1.5 shadow-lg">
+            <div className="absolute right-0 top-11 z-40 w-52 rounded-xl border border-[#E2E8F0] bg-white p-1.5 shadow-lg">
               <button
                 onClick={() => {
                   setMenuOpen(false);
@@ -255,6 +446,13 @@ export default function RefereeScoringPage() {
                 <RefreshCw className="h-4 w-4 text-[#1D4ED8]" />
                 Ganti Pemain (Sub)
               </button>
+              <Link
+                href={`/matches/${match.id}/scoresheet`}
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-[#0F172A] hover:bg-[#F8FAFC]"
+              >
+                <Printer className="h-4 w-4 text-[#1D4ED8]" />
+                Cetak Berita Acara
+              </Link>
               <button
                 onClick={() => {
                   setMenuOpen(false);
@@ -283,14 +481,14 @@ export default function RefereeScoringPage() {
           name={match.homeTeamName}
           shortName={match.homeShortName}
           setsWon={match.homeSets}
-          points={match.currentHomePoints}
+          points={match.currentHomePoints + optimisticDelta.home}
           highlight={match.status === "live"}
         />
         <TeamScoreCard
           name={match.awayTeamName}
           shortName={match.awayShortName}
           setsWon={match.awaySets}
-          points={match.currentAwayPoints}
+          points={match.currentAwayPoints + optimisticDelta.away}
           highlight={match.status === "live"}
         />
       </div>
@@ -322,7 +520,7 @@ export default function RefereeScoringPage() {
           <div className="grid grid-cols-2 gap-3">
             <button
               onClick={() => addPoint(match.homeTeamId)}
-              disabled={busy || needsPotmFinalization}
+              disabled={needsPotmFinalization}
               className="flex h-[76px] flex-col items-center justify-center rounded-xl bg-[#1D4ED8] px-2 text-white shadow-xs active:scale-[0.98] disabled:opacity-50"
             >
               <span className="font-display text-2xl font-extrabold tabular-nums">+1</span>
@@ -330,7 +528,7 @@ export default function RefereeScoringPage() {
             </button>
             <button
               onClick={() => addPoint(match.awayTeamId)}
-              disabled={busy || needsPotmFinalization}
+              disabled={needsPotmFinalization}
               className="flex h-[76px] flex-col items-center justify-center rounded-xl bg-[#0F172A] px-2 text-white shadow-xs active:scale-[0.98] disabled:opacity-50"
             >
               <span className="font-display text-2xl font-extrabold tabular-nums">+1</span>
@@ -338,16 +536,25 @@ export default function RefereeScoringPage() {
             </button>
           </div>
         ) : (
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-3.5">
             <div>
               <p className="text-sm font-bold text-[#15803D]">Pertandingan Selesai</p>
               <p className="text-xs text-[#166534]">
                 {match.potmPlayerName ? `POTM: ${match.potmPlayerName}` : match.isWo ? "Berakhir WO" : ""}
               </p>
             </div>
-            <Link href="/referee" className="rounded-lg bg-[#15803D] px-4 py-2 text-xs font-semibold text-white">
-              Kembali
-            </Link>
+            <div className="flex gap-2">
+              <Link
+                href={`/matches/${match.id}/scoresheet`}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#15803D] bg-white px-3 py-2 text-xs font-semibold text-[#15803D]"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                PDF
+              </Link>
+              <Link href="/referee" className="rounded-lg bg-[#15803D] px-4 py-2 text-xs font-semibold text-white">
+                Kembali
+              </Link>
+            </div>
           </div>
         )}
       </div>
@@ -493,11 +700,7 @@ export default function RefereeScoringPage() {
                     woWinnerId === t.id ? "border-[#B45309] bg-[#FFFBEB]" : "border-[#E2E8F0]"
                   }`}
                 >
-                  <input
-                    type="radio"
-                    checked={woWinnerId === t.id}
-                    onChange={() => setWoWinnerId(t.id)}
-                  />
+                  <input type="radio" checked={woWinnerId === t.id} onChange={() => setWoWinnerId(t.id)} />
                   Menang WO: {t.name}
                 </label>
               ))}
@@ -523,7 +726,7 @@ export default function RefereeScoringPage() {
         </div>
       )}
 
-      {/* POTM Picker Modal (auto-opens when a team reaches 3 sets won) */}
+      {/* POTM Picker Modal */}
       {needsPotmFinalization && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/60 p-4">
           <div className="w-full max-w-md rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-2xl">

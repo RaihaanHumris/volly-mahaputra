@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   ExternalLink,
+  KeyRound,
   LogOut,
   Menu,
   RefreshCw,
@@ -60,6 +61,33 @@ export function DashboardShell({
   const router = useRouter();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [user, setUser] = useState<DashboardUser | null>(null);
+  const [pwOpen, setPwOpen] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [pwMsg, setPwMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [pwBusy, setPwBusy] = useState(false);
+
+  async function submitChangePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setPwBusy(true);
+    setPwMsg(null);
+    try {
+      const res = await fetch("/api/auth/change-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      const json = await res.json();
+      if (!res.ok) setPwMsg({ type: "err", text: json.error ?? "Gagal mengganti password." });
+      else {
+        setPwMsg({ type: "ok", text: "Password berhasil diperbarui." });
+        setCurrentPassword("");
+        setNewPassword("");
+      }
+    } finally {
+      setPwBusy(false);
+    }
+  }
 
   useEffect(() => {
     fetch("/api/auth/me", { cache: "no-store" })
@@ -187,13 +215,25 @@ export function DashboardShell({
               {roleMeta.label}
             </span>
           )}
-          <button
-            onClick={handleLogout}
-            className="mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#475569] hover:bg-[#FEF2F2] hover:border-[#FECACA] hover:text-[#DC2626]"
-          >
-            <LogOut className="h-3.5 w-3.5" strokeWidth={1.75} />
-            Keluar Akun
-          </button>
+          <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+            <button
+              onClick={() => {
+                setPwMsg(null);
+                setPwOpen(true);
+              }}
+              className="inline-flex items-center justify-center gap-1 rounded-lg border border-[#CBD5E1] bg-white px-2 py-1.5 text-[11px] font-semibold text-[#475569] hover:border-[#1D4ED8] hover:text-[#1D4ED8]"
+            >
+              <KeyRound className="h-3 w-3" strokeWidth={1.8} />
+              Password
+            </button>
+            <button
+              onClick={handleLogout}
+              className="inline-flex items-center justify-center gap-1 rounded-lg border border-[#CBD5E1] bg-white px-2 py-1.5 text-[11px] font-semibold text-[#475569] hover:bg-[#FEF2F2] hover:border-[#FECACA] hover:text-[#DC2626]"
+            >
+              <LogOut className="h-3 w-3" strokeWidth={1.8} />
+              Keluar
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -255,6 +295,70 @@ export function DashboardShell({
           {children}
         </main>
       </div>
+
+      {/* Change Password Modal */}
+      {pwOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/40 p-4">
+          <form onSubmit={submitChangePassword} className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="font-display text-lg font-bold text-[#0F172A]">Ganti Password</h2>
+              <button type="button" onClick={() => setPwOpen(false)}>
+                <X className="h-5 w-5 text-[#64748B]" />
+              </button>
+            </div>
+            {pwMsg && (
+              <div
+                className={`mb-3 rounded-lg px-3 py-2 text-xs font-semibold ${
+                  pwMsg.type === "ok"
+                    ? "bg-[#F0FDF4] text-[#15803D] border border-[#BBF7D0]"
+                    : "bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA]"
+                }`}
+              >
+                {pwMsg.text}
+              </div>
+            )}
+            <div className="space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase text-[#475569]">Password Saat Ini</label>
+                <input
+                  type="password"
+                  required
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase text-[#475569]">Password Baru (min. 6)</label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm"
+                />
+              </div>
+            </div>
+            <div className="mt-5 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setPwOpen(false)}
+                className="flex-1 rounded-lg border border-[#CBD5E1] py-2 text-sm font-semibold"
+              >
+                Tutup
+              </button>
+              <button
+                type="submit"
+                disabled={pwBusy}
+                className="flex-1 rounded-lg bg-[#1D4ED8] py-2 text-sm font-semibold text-white disabled:opacity-60"
+              >
+                {pwBusy ? "Menyimpan..." : "Simpan"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

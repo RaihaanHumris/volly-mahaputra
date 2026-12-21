@@ -2,15 +2,15 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createPool } from "@/db";
 import { getSession } from "@/lib/auth";
-import { handleApiError, jsonError } from "@/lib/http";
+import { handleApiError, jsonError, urlOrUploadPathSchema } from "@/lib/http";
 
 const schema = z.object({
   tournamentId: z.string().uuid().optional(),
   name: z.string().min(2).max(80),
   shortName: z.string().min(2).max(6).optional(),
-  logoUrl: z.string().url().optional().or(z.literal("")),
+  logoUrl: urlOrUploadPathSchema.optional(),
   contactPhone: z.string().min(6).max(30),
-  paymentProofUrl: z.string().url().optional().or(z.literal("")),
+  paymentProofUrl: urlOrUploadPathSchema.optional(),
 });
 
 export async function POST(req: Request) {

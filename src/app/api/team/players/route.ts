@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createPool } from "@/db";
 import { getSession } from "@/lib/auth";
-import { handleApiError, jsonError } from "@/lib/http";
+import { handleApiError, jsonError, urlOrUploadPathSchema } from "@/lib/http";
 import { POSITIONS } from "@/lib/tournament";
 
 const schema = z.object({
@@ -11,7 +11,7 @@ const schema = z.object({
   jerseyNumber: z.coerce.number().int().min(1).max(99),
   position: z.enum(POSITIONS),
   isCaptain: z.boolean().optional(),
-  photoUrl: z.string().url().optional().or(z.literal("")),
+  photoUrl: urlOrUploadPathSchema.optional(),
 });
 
 export async function POST(req: Request) {

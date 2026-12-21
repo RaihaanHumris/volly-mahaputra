@@ -2,13 +2,13 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createPool } from "@/db";
 import { getSession } from "@/lib/auth";
-import { handleApiError, jsonError } from "@/lib/http";
+import { handleApiError, jsonError, urlOrUploadPathSchema } from "@/lib/http";
 
 const schema = z.object({
   name: z.string().min(3).max(120),
   season: z.string().min(2).max(20),
   status: z.enum(["draft", "registration", "active", "finished"]).default("registration"),
-  thbPdfUrl: z.string().url().optional().or(z.literal("")),
+  thbPdfUrl: urlOrUploadPathSchema.optional(),
 });
 
 export async function POST(req: Request) {

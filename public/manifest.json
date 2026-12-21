@@ -1,0 +1,17 @@
+{
+  "name": "Volly Mahaputra Ende",
+  "short_name": "Mahaputra",
+  "description": "Platform Turnamen Voli Indoor & Panel Scorer Wasit Offline-Ready Maha Putra Ende (Flores, NTT).",
+  "start_url": "/referee",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#1D4ED8",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Calendar, MapPin, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Calendar, MapPin, Printer, ShieldCheck } from "lucide-react";
 import type { MatchDetailData } from "@/lib/queries";
 import { JerseyBadge, LiveBadge, PotmBadge, StatusBadge } from "./StatusBadges";
 
@@ -27,13 +27,22 @@ export function MatchDetailClient({ initial }: { initial: MatchDetailData }) {
   return (
     <main className="bg-mahaputra-grid min-h-screen pb-16">
       <div className="mx-auto max-w-[1200px] px-4 pt-6 sm:px-6">
-        <Link
-          href="/#jadwal"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#475569] hover:text-[#0F172A]"
-        >
-          <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
-          Kembali ke Beranda
-        </Link>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Link
+            href="/#jadwal"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#475569] hover:text-[#0F172A]"
+          >
+            <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
+            Kembali ke Beranda
+          </Link>
+          <Link
+            href={`/matches/${match.id}/scoresheet`}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#F8FAFC]"
+          >
+            <Printer className="h-4 w-4 text-[#1D4ED8]" strokeWidth={1.75} />
+            Cetak Berita Acara (PDF)
+          </Link>
+        </div>
 
         {/* Scoreboard Card */}
         <div className="card-mahaputra mt-4 p-6 sm:p-8">

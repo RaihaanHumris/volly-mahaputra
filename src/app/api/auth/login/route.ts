@@ -17,12 +17,15 @@ export async function POST(req: Request) {
     const pool = createPool();
     try {
       const res = await pool.query(
-        `SELECT id, name, email, password_hash, role FROM users WHERE LOWER(email) = LOWER($1) LIMIT 1`,
+        `SELECT id, name, email, password_hash, role, is_active FROM users WHERE LOWER(email) = LOWER($1) LIMIT 1`,
         [body.data.email]
       );
       const user = res.rows[0];
       if (!user || !verifyPassword(body.data.password, user.password_hash)) {
         return jsonError("Email atau password salah.", 401);
+      }
+      if (user.is_active === false) {
+        return jsonError("Akun Anda sedang dinonaktifkan oleh Admin Panitia.", 403);
       }
 
       const sessionUser = {

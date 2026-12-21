@@ -429,6 +429,8 @@ export async function getPublicPortalData(selectedTournamentId?: string): Promis
 }
 
 export interface MatchDetailData {
+  tournamentName: string;
+  tournamentSeason: string;
   match: MatchSummary & {
     lineupLockedHome: boolean;
     lineupLockedAway: boolean;
@@ -481,12 +483,14 @@ export async function getMatchDetail(matchId: string): Promise<MatchDetailData |
   try {
     const mRes = await pool.query(
       `SELECT m.*,
+              tr.name AS tournament_name, tr.season AS tournament_season,
               p.name AS pool_name,
               ht.name AS home_name, ht.short_name AS home_short, ht.logo_url AS home_logo,
               at.name AS away_name, at.short_name AS away_short, at.logo_url AS away_logo,
               u.name AS referee_name,
               pp.full_name AS potm_name, pt.short_name AS potm_team_short
        FROM matches m
+       JOIN tournaments tr ON tr.id = m.tournament_id
        JOIN teams ht ON ht.id = m.home_team_id
        JOIN teams at ON at.id = m.away_team_id
        LEFT JOIN pools p ON p.id = m.pool_id
@@ -602,6 +606,8 @@ export async function getMatchDetail(matchId: string): Promise<MatchDetailData |
     ].sort((a, b) => b.points - a.points);
 
     return {
+      tournamentName: (m.tournament_name ?? "Mahaputra Ende Cup") as string,
+      tournamentSeason: (m.tournament_season ?? "2026") as string,
       match: {
         id: m.id,
         poolId: m.pool_id,

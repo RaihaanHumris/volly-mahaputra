@@ -10,20 +10,24 @@ import {
   ExternalLink,
   FileText,
   History,
+  KeyRound,
   Layers,
   LayoutDashboard,
   Plus,
+  Printer,
   Radio,
   Search,
   Shuffle,
   Star,
   Trash2,
   Trophy,
+  UserCog,
   Users,
   X,
 } from "lucide-react";
 import type { MatchSummary, MvpRow, PoolWithStandings, SiteContent, TournamentListItem } from "@/lib/queries";
 import { DashboardShell, KpiCard, type NavItem } from "@/components/DashboardShell";
+import { FileUploadField } from "@/components/FileUploadField";
 import { JerseyBadge, LiveBadge, PotmBadge, StatusBadge } from "@/components/StatusBadges";
 
 interface AdminOverview {
@@ -64,7 +68,16 @@ interface AdminOverview {
   }>;
 }
 
-type Tab = "overview" | "tournaments" | "teams" | "matches" | "mvp" | "audit" | "cms";
+type Tab = "overview" | "tournaments" | "teams" | "matches" | "users" | "mvp" | "audit" | "cms";
+
+interface ManagedUser {
+  id: string;
+  name: string;
+  email: string;
+  role: "admin" | "referee";
+  isActive: boolean;
+  createdAt: string;
+}
 
 const ACTION_BADGE: Record<string, string> = {
   admin_override: "bg-[#FEF2F2] text-[#DC2626] border-[#FECACA]",
@@ -85,6 +98,16 @@ export default function AdminDashboardPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+
+  // Managed users (referees & admins)
+  const [managedUsers, setManagedUsers] = useState<ManagedUser[]>([]);
+  const [userModalOpen, setUserModalOpen] = useState(false);
+  const [nuName, setNuName] = useState("");
+  const [nuEmail, setNuEmail] = useState("");
+  const [nuPassword, setNuPassword] = useState("");
+  const [nuRole, setNuRole] = useState<"referee" | "admin">("referee");
+  const [resetUser, setResetUser] = useState<ManagedUser | null>(null);
+  const [resetPassword, setResetPassword] = useState("");
 
   // Create tournament modal
   const [newTOpen, setNewTOpen] = useState(false);
@@ -131,7 +154,10 @@ export default function AdminDashboardPage() {
     try {
       const tid = overrideTid !== undefined ? overrideTid : selectedTournamentId;
       const qs = tid ? `?tournamentId=${encodeURIComponent(tid)}` : "";
-      const res = await fetch(`/api/admin/overview${qs}`, { cache: "no-store" });
+      const [res, uRes] = await Promise.all([
+        fetch(`/api/admin/overview${qs}`, { cache: "no-store" }),
+        fetch("/api/admin/users", { cache: "no-store" }),
+      ]);
       if (res.status === 401) {
         window.location.href = "/login";
         return;
@@ -142,6 +168,10 @@ export default function AdminDashboardPage() {
         return;
       }
       setData(json);
+      if (uRes.ok) {
+        const uJson = await uRes.json();
+        setManagedUsers(uJson.users ?? []);
+      }
       if (json.tournament?.id && (!tid || overrideTid !== undefined)) {
         setSelectedTournamentId(json.tournament.id);
       }
@@ -255,6 +285,66 @@ export default function AdminDashboardPage() {
       flash("Bagan Perempat Final otomatis dibuat dari klasemen 4 pool.");
       await load();
     } else setError(json.error ?? "Gagal membuat bagan gugur.");
+  }
+
+  async function advanceKnockout(stage: "semifinal" | "finals") {
+    const res = await fetch("/api/admin/matches/advance-knockout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tournamentId: data?.tournament?.id, stage }),
+    });
+    const json = await res.json();
+    if (res.ok) {
+      flash(stage === "semifinal" ? "Pemenang QF otomatis masuk Semifinal." : "Final & Juara 3 otomatis dibuat.");
+      await load();
+    } else setError(json.error ?? "Gagal memproses babak gugur.");
+  }
+
+  async function createManagedUser(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/admin/users", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: nuName, email: nuEmail, password: nuPassword, role: nuRole }),
+    });
+    const json = await res.json();
+    if (res.ok) {
+      setUserModalOpen(false);
+      setNuName("");
+      setNuEmail("");
+      setNuPassword("");
+      flash("Akun baru berhasil dibuat.");
+      await load();
+    } else setError(json.error ?? "Gagal membuat akun.");
+  }
+
+  async function toggleUserActive(u: ManagedUser) {
+    const res = await fetch(`/api/admin/users/${u.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isActive: !u.isActive }),
+    });
+    const json = await res.json();
+    if (res.ok) {
+      flash(`Akun ${u.name} ${!u.isActive ? "diaktifkan" : "dinonaktifkan"}.`);
+      await load();
+    } else setError(json.error ?? "Gagal mengubah status akun.");
+  }
+
+  async function submitResetPassword(e: React.FormEvent) {
+    e.preventDefault();
+    if (!resetUser) return;
+    const res = await fetch(`/api/admin/users/${resetUser.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ newPassword: resetPassword }),
+    });
+    const json = await res.json();
+    if (res.ok) {
+      setResetUser(null);
+      setResetPassword("");
+      flash(`Password ${resetUser.name} berhasil direset.`);
+    } else setError(json.error ?? "Gagal mereset password.");
   }
 
   async function createCustomMatch(e: React.FormEvent) {
@@ -391,6 +481,7 @@ export default function AdminDashboardPage() {
       icon: Calendar,
       badge: liveMatches.length > 0 ? `${liveMatches.length} LIVE` : data?.matches.length,
     },
+    { id: "users", label: "Akun & Wasit", icon: UserCog, badge: managedUsers.length || undefined },
     { id: "mvp", label: "MVP & Penghargaan", icon: Trophy },
     { id: "audit", label: "Audit Log", icon: History, badge: data?.auditLogs.length },
     { id: "cms", label: "CMS Landing Page", icon: FileText },
@@ -407,6 +498,7 @@ export default function AdminDashboardPage() {
     },
     teams: { title: "Manajemen Tim & 4 Pool", subtitle: "Verifikasi peserta, kunci roster, dan pembagian pool." },
     matches: { title: "Jadwal, Wasit & Override", subtitle: "Kelola jadwal penyisihan, fase gugur, dan koreksi skor darurat." },
+    users: { title: "Manajemen Akun & Wasit", subtitle: "Tambah wasit/admin, reset password, atau nonaktifkan akun." },
     mvp: { title: "Pemain Terbaik (MVP)", subtitle: "Validasi peringkat otomatis dan tetapkan MVP resmi turnamen." },
     audit: { title: "Audit Log Aktivitas", subtitle: "Riwayat lengkap tindakan wasit, panitia, dan override skor." },
     cms: { title: "CMS Landing Page", subtitle: "Perbarui informasi publik, pengumuman, lokasi GOR, dan PDF THB." },
@@ -448,6 +540,15 @@ export default function AdminDashboardPage() {
             >
               <Plus className="h-4 w-4" />
               <span className="hidden sm:inline">Turnamen Baru</span>
+            </button>
+          )}
+          {tab === "users" && (
+            <button
+              onClick={() => setUserModalOpen(true)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3 text-xs font-semibold text-white hover:bg-[#1E40AF]"
+            >
+              <Plus className="h-4 w-4" />
+              <span className="hidden sm:inline">Tambah Akun</span>
             </button>
           )}
           {tab === "matches" && (
@@ -941,7 +1042,19 @@ export default function AdminDashboardPage() {
                     onClick={generateKnockout}
                     className="rounded-lg border border-[#1D4ED8] bg-white px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] hover:bg-[#EFF6FF]"
                   >
-                    Seed Knockout
+                    Seed QF
+                  </button>
+                  <button
+                    onClick={() => advanceKnockout("semifinal")}
+                    className="rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F172A] hover:bg-[#F8FAFC]"
+                  >
+                    → Semifinal
+                  </button>
+                  <button
+                    onClick={() => advanceKnockout("finals")}
+                    className="rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-3 py-1.5 text-xs font-semibold text-[#B45309] hover:bg-[#FEF3C7]"
+                  >
+                    → Final &amp; J3
                   </button>
                 </div>
               </div>
@@ -992,6 +1105,14 @@ export default function AdminDashboardPage() {
                           <td className="px-4 py-3 text-right">
                             <div className="inline-flex gap-1.5">
                               <Link
+                                href={`/matches/${m.id}/scoresheet`}
+                                className="inline-flex items-center gap-1 rounded-md border border-[#CBD5E1] bg-white px-2 py-1 text-xs font-semibold text-[#475569] hover:bg-[#F8FAFC]"
+                                title="Cetak Berita Acara PDF"
+                              >
+                                <Printer className="h-3.5 w-3.5" />
+                                PDF
+                              </Link>
+                              <Link
                                 href={`/referee/match/${m.id}`}
                                 className="rounded-md border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-semibold text-[#0F172A]"
                               >
@@ -1015,6 +1136,77 @@ export default function AdminDashboardPage() {
                     </tbody>
                   </table>
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB: USERS (REFEREES & ADMINS) */}
+          {tab === "users" && (
+            <div className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[680px] text-left text-sm">
+                  <thead className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[12px] font-semibold uppercase text-[#475569]">
+                    <tr>
+                      <th className="px-4 py-3">Nama</th>
+                      <th className="px-3 py-3">Email</th>
+                      <th className="px-3 py-3">Peran</th>
+                      <th className="px-3 py-3">Status</th>
+                      <th className="px-4 py-3 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E2E8F0]">
+                    {managedUsers.map((u) => (
+                      <tr key={u.id} className="hover:bg-[#F8FAFC]">
+                        <td className="px-4 py-3 font-semibold text-[#0F172A]">{u.name}</td>
+                        <td className="px-3 py-3 text-[#475569]">{u.email}</td>
+                        <td className="px-3 py-3">
+                          <span
+                            className={`rounded-md px-2 py-0.5 text-[11px] font-semibold uppercase ${
+                              u.role === "admin"
+                                ? "bg-[#EFF6FF] text-[#1D4ED8]"
+                                : "bg-[#F0FDF4] text-[#15803D]"
+                            }`}
+                          >
+                            {u.role === "admin" ? "Admin" : "Wasit"}
+                          </span>
+                        </td>
+                        <td className="px-3 py-3">
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                              u.isActive ? "bg-[#F0FDF4] text-[#15803D]" : "bg-[#FEF2F2] text-[#DC2626]"
+                            }`}
+                          >
+                            {u.isActive ? "Aktif" : "Nonaktif"}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <div className="inline-flex gap-1.5">
+                            <button
+                              onClick={() => {
+                                setResetUser(u);
+                                setResetPassword("");
+                              }}
+                              className="inline-flex items-center gap-1 rounded-md border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-semibold text-[#0F172A]"
+                            >
+                              <KeyRound className="h-3.5 w-3.5" />
+                              Reset Password
+                            </button>
+                            <button
+                              onClick={() => toggleUserActive(u)}
+                              className={`rounded-md px-2.5 py-1 text-xs font-semibold ${
+                                u.isActive
+                                  ? "border border-[#FECACA] bg-[#FEF2F2] text-[#DC2626]"
+                                  : "bg-[#15803D] text-white"
+                              }`}
+                            >
+                              {u.isActive ? "Nonaktifkan" : "Aktifkan"}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </div>
           )}
@@ -1180,12 +1372,14 @@ export default function AdminDashboardPage() {
                       <option value="finished">Selesai</option>
                     </select>
                   </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold uppercase text-[#475569]">URL PDF THB Voli Indoor</label>
-                    <input
+                  <div className="sm:col-span-2">
+                    <FileUploadField
+                      label="PDF THB Voli Indoor"
                       value={tThb}
-                      onChange={(e) => setTThb(e.target.value)}
-                      className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm"
+                      onChange={setTThb}
+                      accept="application/pdf"
+                      placeholder="https://... atau upload file PDF THB"
+                      isPdf
                     />
                   </div>
                   <div className="flex items-end pb-2">
@@ -1255,6 +1449,72 @@ export default function AdminDashboardPage() {
                     />
                   </div>
                 </div>
+              </div>
+
+              <div className="rounded-xl border border-[#E2E8F0] bg-white p-6">
+                <div className="mb-4 flex items-center justify-between">
+                  <h2 className="font-display text-sm font-bold text-[#0F172A]">Foto Galeri Dokumentasi</h2>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCms({
+                        ...cms,
+                        gallery: [...cms.gallery, { title: "Dokumentasi Baru", caption: "", imageUrl: "" }],
+                      })
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#CBD5E1] px-2.5 py-1 text-xs font-semibold text-[#0F172A]"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Tambah Foto
+                  </button>
+                </div>
+                <div className="space-y-4">
+                  {cms.gallery.map((g, idx) => (
+                    <div key={idx} className="grid gap-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 sm:grid-cols-2">
+                      <input
+                        value={g.title}
+                        onChange={(e) => {
+                          const next = [...cms.gallery];
+                          next[idx] = { ...next[idx], title: e.target.value };
+                          setCms({ ...cms, gallery: next });
+                        }}
+                        placeholder="Judul dokumentasi"
+                        className="rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-sm"
+                      />
+                      <div className="flex gap-2">
+                        <input
+                          value={g.caption ?? ""}
+                          onChange={(e) => {
+                            const next = [...cms.gallery];
+                            next[idx] = { ...next[idx], caption: e.target.value };
+                            setCms({ ...cms, gallery: next });
+                          }}
+                          placeholder="Keterangan singkat"
+                          className="min-w-0 flex-1 rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-sm"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setCms({ ...cms, gallery: cms.gallery.filter((_, i) => i !== idx) })}
+                          className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-2 text-[#DC2626]"
+                          aria-label="Hapus galeri"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <FileUploadField
+                          label={`Foto Galeri #${idx + 1}`}
+                          value={g.imageUrl ?? ""}
+                          onChange={(url) => {
+                            const next = [...cms.gallery];
+                            next[idx] = { ...next[idx], imageUrl: url };
+                            setCms({ ...cms, gallery: next });
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
                 <div className="mt-5 flex justify-end">
                   <button
                     type="submit"
@@ -1315,16 +1575,14 @@ export default function AdminDashboardPage() {
                   </select>
                 </div>
               </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold">URL PDF THB (Opsional)</label>
-                <input
-                  type="url"
-                  value={ntThb}
-                  onChange={(e) => setNtThb(e.target.value)}
-                  placeholder="https://..."
-                  className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm"
-                />
-              </div>
+              <FileUploadField
+                label="PDF THB (Opsional)"
+                value={ntThb}
+                onChange={setNtThb}
+                accept="application/pdf"
+                placeholder="https://... atau upload PDF"
+                isPdf
+              />
             </div>
             <div className="mt-5 flex gap-2">
               <button
@@ -1336,6 +1594,113 @@ export default function AdminDashboardPage() {
               </button>
               <button type="submit" className="flex-1 rounded-lg bg-[#1D4ED8] py-2 text-sm font-semibold text-white">
                 Buat Turnamen
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Create User (Referee/Admin) Modal */}
+      {userModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/40 p-4">
+          <form onSubmit={createManagedUser} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="font-display text-lg font-bold text-[#0F172A]">Tambah Akun Wasit / Admin</h2>
+              <button type="button" onClick={() => setUserModalOpen(false)}>
+                <X className="h-5 w-5 text-[#64748B]" />
+              </button>
+            </div>
+            <div className="space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold">Nama Lengkap *</label>
+                <input
+                  required
+                  value={nuName}
+                  onChange={(e) => setNuName(e.target.value)}
+                  placeholder="Contoh: Wasit Doni (Lap 3)"
+                  className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold">Email *</label>
+                <input
+                  required
+                  type="email"
+                  value={nuEmail}
+                  onChange={(e) => setNuEmail(e.target.value)}
+                  placeholder="wasit3@mahaputraende.id"
+                  className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold">Peran</label>
+                  <select
+                    value={nuRole}
+                    onChange={(e) => setNuRole(e.target.value as "referee" | "admin")}
+                    className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm"
+                  >
+                    <option value="referee">Wasit / Scorer</option>
+                    <option value="admin">Admin Panitia</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold">Password Awal *</label>
+                  <input
+                    required
+                    minLength={6}
+                    type="password"
+                    value={nuPassword}
+                    onChange={(e) => setNuPassword(e.target.value)}
+                    placeholder="min. 6 karakter"
+                    className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+            </div>
+            <div className="mt-5 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setUserModalOpen(false)}
+                className="flex-1 rounded-lg border border-[#CBD5E1] py-2 text-sm font-semibold"
+              >
+                Batal
+              </button>
+              <button type="submit" className="flex-1 rounded-lg bg-[#1D4ED8] py-2 text-sm font-semibold text-white">
+                Simpan Akun
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Reset Password Modal */}
+      {resetUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/40 p-4">
+          <form onSubmit={submitResetPassword} className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+            <h2 className="font-display text-lg font-bold text-[#0F172A]">Reset Password</h2>
+            <p className="mt-1 text-xs text-[#64748B]">{resetUser.name} ({resetUser.email})</p>
+            <div className="mt-4">
+              <label className="mb-1 block text-xs font-semibold">Password Baru (min. 6 karakter)</label>
+              <input
+                required
+                minLength={6}
+                type="password"
+                value={resetPassword}
+                onChange={(e) => setResetPassword(e.target.value)}
+                className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="mt-5 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setResetUser(null)}
+                className="flex-1 rounded-lg border border-[#CBD5E1] py-2 text-sm font-semibold"
+              >
+                Batal
+              </button>
+              <button type="submit" className="flex-1 rounded-lg bg-[#1D4ED8] py-2 text-sm font-semibold text-white">
+                Reset
               </button>
             </div>
           </form>

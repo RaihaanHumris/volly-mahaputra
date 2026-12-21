@@ -347,3 +347,50 @@ export function buildKnockoutPairs(poolTopTwo: Record<string, [string, string]>)
     { label: "QF 4 (1D vs 2C)", homeTeamId: d[0], awayTeamId: c[1] },
   ];
 }
+
+export interface KnockoutMatchOutcome {
+  label: string | null;
+  homeTeamId: string;
+  awayTeamId: string;
+  homeSets: number;
+  awaySets: number;
+  status: "scheduled" | "live" | "finished";
+  isWo?: boolean;
+  woWinnerId?: string | null;
+}
+
+export function getMatchWinnerLoser(m: KnockoutMatchOutcome): { winnerId: string; loserId: string } | null {
+  if (m.status !== "finished") return null;
+  if (m.isWo && m.woWinnerId) {
+    return m.woWinnerId === m.homeTeamId
+      ? { winnerId: m.homeTeamId, loserId: m.awayTeamId }
+      : { winnerId: m.awayTeamId, loserId: m.homeTeamId };
+  }
+  if (m.homeSets > m.awaySets) return { winnerId: m.homeTeamId, loserId: m.awayTeamId };
+  if (m.awaySets > m.homeSets) return { winnerId: m.awayTeamId, loserId: m.homeTeamId };
+  return null;
+}
+
+export function buildSemifinalPairs(qfMatches: KnockoutMatchOutcome[]) {
+  if (qfMatches.length < 4) return [];
+  const sorted = [...qfMatches].sort((a, b) => (a.label ?? "").localeCompare(b.label ?? ""));
+  const outcomes = sorted.slice(0, 4).map(getMatchWinnerLoser);
+  if (outcomes.some((o) => !o)) return [];
+  const [qf1, qf2, qf3, qf4] = outcomes as Array<{ winnerId: string; loserId: string }>;
+  return [
+    { label: "Semifinal 1 (W-QF1 vs W-QF3)", homeTeamId: qf1.winnerId, awayTeamId: qf3.winnerId },
+    { label: "Semifinal 2 (W-QF2 vs W-QF4)", homeTeamId: qf2.winnerId, awayTeamId: qf4.winnerId },
+  ];
+}
+
+export function buildFinalsPairs(sfMatches: KnockoutMatchOutcome[]) {
+  if (sfMatches.length < 2) return [];
+  const sorted = [...sfMatches].sort((a, b) => (a.label ?? "").localeCompare(b.label ?? ""));
+  const outcomes = sorted.slice(0, 2).map(getMatchWinnerLoser);
+  if (outcomes.some((o) => !o)) return [];
+  const [sf1, sf2] = outcomes as Array<{ winnerId: string; loserId: string }>;
+  return [
+    { phase: "final" as const, label: "Final (W-SF1 vs W-SF2)", homeTeamId: sf1.winnerId, awayTeamId: sf2.winnerId },
+    { phase: "third_place" as const, label: "Juara 3 (L-SF1 vs L-SF2)", homeTeamId: sf1.loserId, awayTeamId: sf2.loserId },
+  ];
+}

@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import type { MatchSummary, PublicPortalData } from "@/lib/queries";
 import { BrandLogo } from "./BrandLogo";
+import { KnockoutBracket } from "./KnockoutBracket";
 import { JerseyBadge, LiveBadge, PotmBadge, StatusBadge } from "./StatusBadges";
 
 function formatTime(iso: string) {
@@ -390,22 +391,9 @@ export function PublicPortal({ initialData }: { initialData: PublicPortalData })
             <Trophy className="h-5 w-5 text-[#1D4ED8]" strokeWidth={1.8} />
             <h3 className="font-display text-lg font-bold text-[#0F172A]">Bagan Fase Gugur (Knockout)</h3>
           </div>
-          {knockoutMatches.length > 0 ? (
-            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
-              {knockoutMatches.map((m) => (
-                <MatchRowCard key={m.id} match={m} />
-              ))}
-            </div>
-          ) : (
-            <div className="card-mahaputra grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-4">
-              {["QF 1 · 1A vs 2B", "QF 2 · 1B vs 2A", "QF 3 · 1C vs 2D", "QF 4 · 1D vs 2C"].map((label) => (
-                <div key={label} className="rounded-lg border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-3.5 text-center">
-                  <p className="text-xs font-bold text-[#0F172A]">{label}</p>
-                  <p className="mt-1 text-[11px] text-[#64748B]">Menunggu hasil akhir penyisihan</p>
-                </div>
-              ))}
-            </div>
-          )}
+          <div className="card-mahaputra p-5">
+            <KnockoutBracket matches={knockoutMatches} />
+          </div>
         </div>
       </section>
 

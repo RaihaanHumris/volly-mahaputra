@@ -6,6 +6,17 @@ CREATE TABLE IF NOT EXISTS users (
   email TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
   role TEXT NOT NULL CHECK (role IN ('admin', 'referee', 'team_manager')),
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS uploaded_files (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  filename TEXT NOT NULL,
+  mime_type TEXT NOT NULL,
+  size_bytes INT NOT NULL CHECK (size_bytes > 0 AND size_bytes <= 3145728),
+  data BYTEA NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -104,6 +115,7 @@ CREATE TABLE IF NOT EXISTS point_events (
   scoring_team_id UUID NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
   player_id UUID REFERENCES players(id) ON DELETE SET NULL,
   event_type TEXT NOT NULL CHECK (event_type IN ('point', 'opponent_error')),
+  client_event_id UUID UNIQUE,
   created_by UUID REFERENCES users(id) ON DELETE SET NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

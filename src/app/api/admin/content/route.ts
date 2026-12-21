@@ -2,14 +2,14 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createPool } from "@/db";
 import { getSession } from "@/lib/auth";
-import { handleApiError, jsonError } from "@/lib/http";
+import { handleApiError, jsonError, urlOrUploadPathSchema } from "@/lib/http";
 
 const schema = z.object({
   tournamentId: z.string().uuid().optional(),
   tournamentName: z.string().min(2).max(120).optional(),
   season: z.string().min(2).max(20).optional(),
   status: z.enum(["draft", "registration", "active", "finished"]).optional(),
-  thbPdfUrl: z.string().url().optional().or(z.literal("")),
+  thbPdfUrl: urlOrUploadPathSchema.optional(),
   rosterLocked: z.boolean().optional(),
   heroTitle: z.string().min(2).max(140),
   heroSubtitle: z.string().min(2).max(320),

@@ -7,6 +7,9 @@ import { assertRefereeAccess, syncMatchScoreFromEvents } from "@/lib/referee";
 
 const schema = z.object({
   scoringTeamId: z.string().uuid(),
+  clientEventId: z.string().uuid().optional(),
+  eventType: z.enum(["point", "opponent_error"]).optional(),
+  playerId: z.string().uuid().nullable().optional(),
 });
 
 export async function POST(
@@ -27,6 +30,18 @@ export async function POST(
       if (error) return error;
       if (!match) return jsonError("Pertandingan tidak ditemukan.", 404);
       if (match.status !== "live") return jsonError("Pertandingan belum berstatus LIVE.", 400);
+
+      // Idempotency check for offline retry queue: return existing event instead of double-counting
+      if (body.data.clientEventId) {
+        const dup = await pool.query(
+          `SELECT id FROM point_events WHERE client_event_id = $1 LIMIT 1`,
+          [body.data.clientEventId]
+        );
+        if (dup.rows[0]) {
+          return NextResponse.json({ eventId: dup.rows[0].id, deduplicated: true });
+        }
+      }
+
       if (match.home_sets >= 3 || match.away_sets >= 3) {
         return jsonError("Skor set sudah mencapai akhir laga (3 set). Silakan pilih POTM & Finalisasi.", 400);
       }
@@ -42,10 +57,18 @@ export async function POST(
 
       await pool.query("BEGIN");
       const evIns = await pool.query(
-        `INSERT INTO point_events (match_id, set_number, scoring_team_id, event_type, created_by)
-         VALUES ($1, $2, $3, 'point', $4)
+        `INSERT INTO point_events (match_id, set_number, scoring_team_id, player_id, event_type, client_event_id, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
          RETURNING id`,
-        [id, currentSet, body.data.scoringTeamId, session.id]
+        [
+          id,
+          currentSet,
+          body.data.scoringTeamId,
+          body.data.eventType === "opponent_error" ? null : body.data.playerId ?? null,
+          body.data.eventType ?? "point",
+          body.data.clientEventId ?? null,
+          session.id,
+        ]
       );
       const score = await syncMatchScoreFromEvents(pool, id, match.home_team_id, match.away_team_id);
       await pool.query("COMMIT");

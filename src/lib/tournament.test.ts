@@ -8,6 +8,8 @@ import {
   generateRoundRobinPairs,
   recomputeSetsFromEvents,
   buildKnockoutPairs,
+  buildSemifinalPairs,
+  buildFinalsPairs,
 } from "./tournament.ts";
 
 test("tie-breaker puts 2 wins (4 pts) above 1 win (5 pts)", () => {
@@ -107,4 +109,31 @@ test("buildKnockoutPairs maps 1A vs 2B etc", () => {
   assert.equal(qf.length, 4);
   assert.equal(qf[0].homeTeamId, "A1");
   assert.equal(qf[0].awayTeamId, "B2");
+});
+
+test("buildSemifinalPairs and buildFinalsPairs advance winners and losers", () => {
+  const qf = [
+    { label: "QF 1", homeTeamId: "A1", awayTeamId: "B2", homeSets: 3, awaySets: 1, status: "finished" as const },
+    { label: "QF 2", homeTeamId: "B1", awayTeamId: "A2", homeSets: 2, awaySets: 3, status: "finished" as const },
+    { label: "QF 3", homeTeamId: "C1", awayTeamId: "D2", homeSets: 3, awaySets: 0, status: "finished" as const },
+    { label: "QF 4", homeTeamId: "D1", awayTeamId: "C2", homeSets: 3, awaySets: 2, status: "finished" as const },
+  ];
+  const sf = buildSemifinalPairs(qf);
+  assert.equal(sf.length, 2);
+  assert.equal(sf[0].homeTeamId, "A1");
+  assert.equal(sf[0].awayTeamId, "C1");
+  assert.equal(sf[1].homeTeamId, "A2");
+  assert.equal(sf[1].awayTeamId, "D1");
+
+  const finals = buildFinalsPairs([
+    { label: sf[0].label, homeTeamId: "A1", awayTeamId: "C1", homeSets: 3, awaySets: 0, status: "finished" as const },
+    { label: sf[1].label, homeTeamId: "A2", awayTeamId: "D1", homeSets: 1, awaySets: 3, status: "finished" as const },
+  ]);
+  assert.equal(finals.length, 2);
+  assert.equal(finals[0].phase, "final");
+  assert.equal(finals[0].homeTeamId, "A1");
+  assert.equal(finals[0].awayTeamId, "D1");
+  assert.equal(finals[1].phase, "third_place");
+  assert.equal(finals[1].homeTeamId, "C1");
+  assert.equal(finals[1].awayTeamId, "A2");
 });

@@ -1,5 +1,14 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { DbConfigError } from "@/db";
+
+// Accepts absolute http(s) URLs OR local uploaded file routes (/api/files/<uuid>)
+export const urlOrUploadPathSchema = z
+  .string()
+  .refine(
+    (val) => val === "" || /^\/api\/files\/[0-9a-f-]{36}$/i.test(val) || /^https?:\/\/.+/i.test(val),
+    "Harus berupa URL http(s) valid atau hasil upload file."
+  );
 
 export function jsonError(message: string, status = 400) {
   return NextResponse.json({ error: message }, { status });
