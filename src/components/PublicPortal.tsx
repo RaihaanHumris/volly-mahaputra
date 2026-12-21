@@ -484,7 +484,7 @@ export function PublicPortal({ initialData }: { initialData: PublicPortalData })
 
             <div className="lg:col-span-6">
               {data.content.mapsEmbedUrl ? (
-                <div className="card-mahaputra overflow-hidden">
+                <div className="card-mahaputra relative z-0 overflow-hidden isolate">
                   <iframe
                     src={data.content.mapsEmbedUrl}
                     className="h-[260px] w-full border-0"
