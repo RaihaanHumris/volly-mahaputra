@@ -13,6 +13,7 @@ import {
   KeyRound,
   Layers,
   LayoutDashboard,
+  Pencil,
   Plus,
   Printer,
   Radio,
@@ -115,6 +116,14 @@ export default function AdminDashboardPage() {
   const [ntSeason, setNtSeason] = useState("2026");
   const [ntStatus, setNtStatus] = useState<"draft" | "registration" | "active" | "finished">("registration");
   const [ntThb, setNtThb] = useState("");
+
+  // Edit tournament modal (rename, season, status, THB PDF, lock roster)
+  const [editT, setEditT] = useState<TournamentListItem | null>(null);
+  const [etName, setEtName] = useState("");
+  const [etSeason, setEtSeason] = useState("");
+  const [etStatus, setEtStatus] = useState<"draft" | "registration" | "active" | "finished">("active");
+  const [etThb, setEtThb] = useState("");
+  const [etLocked, setEtLocked] = useState(false);
 
   // Filters
   const [teamQuery, setTeamQuery] = useState("");
@@ -235,6 +244,37 @@ export default function AdminDashboardPage() {
       flash("Status turnamen diperbarui.");
       await load();
     } else setError((await res.json()).error ?? "Gagal memperbarui status turnamen.");
+  }
+
+  function openEditTournament(t: TournamentListItem) {
+    setEditT(t);
+    setEtName(t.name);
+    setEtSeason(t.season);
+    setEtStatus(t.status);
+    setEtThb(t.thbPdfUrl ?? "");
+    setEtLocked(Boolean(t.rosterLocked));
+  }
+
+  async function saveEditTournament(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editT) return;
+    const res = await fetch(`/api/admin/tournaments/${editT.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: etName,
+        season: etSeason,
+        status: etStatus,
+        thbPdfUrl: etThb,
+        rosterLocked: etLocked,
+      }),
+    });
+    const json = await res.json();
+    if (res.ok) {
+      setEditT(null);
+      flash("Nama & pengaturan turnamen berhasil disimpan.");
+      await load();
+    } else setError(json.error ?? "Gagal memperbarui turnamen.");
   }
 
   async function deleteTournament(id: string, name: string) {
@@ -852,6 +892,14 @@ export default function AdminDashboardPage() {
                           }`}
                         >
                           {isCurrent ? "Sedang Dikelola" : "Kelola"}
+                        </button>
+                        <button
+                          onClick={() => openEditTournament(t)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#CBD5E1] px-2.5 py-1.5 text-xs font-semibold text-[#0F172A] hover:bg-[#F8FAFC]"
+                          title="Edit nama & pengaturan turnamen"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          Edit
                         </button>
                         <Link
                           href={`/?t=${t.id}`}
@@ -1528,6 +1576,83 @@ export default function AdminDashboardPage() {
           )}
         </>
       ) : null}
+
+      {/* Edit Tournament Modal */}
+      {editT && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/40 p-4">
+          <form onSubmit={saveEditTournament} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="font-display text-lg font-bold text-[#0F172A]">Edit Turnamen</h2>
+              <button type="button" onClick={() => setEditT(null)}>
+                <X className="h-5 w-5 text-[#64748B]" />
+              </button>
+            </div>
+            <div className="space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold">Nama Turnamen *</label>
+                <input
+                  required
+                  value={etName}
+                  onChange={(e) => setEtName(e.target.value)}
+                  className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold">Musim / Tahun *</label>
+                  <input
+                    required
+                    value={etSeason}
+                    onChange={(e) => setEtSeason(e.target.value)}
+                    className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold">Status</label>
+                  <select
+                    value={etStatus}
+                    onChange={(e) => setEtStatus(e.target.value as typeof etStatus)}
+                    className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm"
+                  >
+                    <option value="draft">Draft</option>
+                    <option value="registration">Pendaftaran</option>
+                    <option value="active">Aktif</option>
+                    <option value="finished">Selesai</option>
+                  </select>
+                </div>
+              </div>
+              <FileUploadField
+                label="PDF THB (Opsional)"
+                value={etThb}
+                onChange={setEtThb}
+                accept="application/pdf"
+                placeholder="https://... atau upload PDF"
+                isPdf
+              />
+              <label className="inline-flex items-center gap-2 pt-1 text-xs font-semibold text-[#0F172A]">
+                <input
+                  type="checkbox"
+                  checked={etLocked}
+                  onChange={(e) => setEtLocked(e.target.checked)}
+                />
+                Kunci seluruh roster tim pada turnamen ini
+              </label>
+            </div>
+            <div className="mt-5 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setEditT(null)}
+                className="flex-1 rounded-lg border border-[#CBD5E1] py-2 text-sm font-semibold"
+              >
+                Batal
+              </button>
+              <button type="submit" className="flex-1 rounded-lg bg-[#1D4ED8] py-2 text-sm font-semibold text-white">
+                Simpan Perubahan
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Create Tournament Modal */}
       {newTOpen && (
