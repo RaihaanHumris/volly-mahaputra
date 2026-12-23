@@ -54,6 +54,24 @@ h1, h2, h3, h4, .font-display {
   background-size: 32px 32px;
 }
 
+.bg-mahaputra-hero {
+  position: relative;
+  background-color: #FFFFFF;
+}
+
+.bg-mahaputra-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(29, 78, 216, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(29, 78, 216, 0.055) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.65) 65%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.65) 65%, transparent 100%);
+  pointer-events: none;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }

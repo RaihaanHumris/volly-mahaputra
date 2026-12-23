@@ -3,13 +3,59 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LogOut, Menu, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { SessionUser } from "@/lib/auth";
 import { BrandLogo } from "./BrandLogo";
+
+const NAV_ITEMS = [
+  { id: "live", label: "Live Score", mobileLabel: "Live Score" },
+  { id: "klasemen", label: "Klasemen", mobileLabel: "Klasemen" },
+  { id: "jadwal", label: "Jadwal", mobileLabel: "Jadwal" },
+  { id: "mvp", label: "MVP", mobileLabel: "Pemain Terbaik" },
+  { id: "profil", label: "Profil", mobileLabel: "Profil" },
+] as const;
 
 export function Navbar({ user }: { user: SessionUser | null }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState<string>("");
+
+  useEffect(() => {
+    const sections = NAV_ITEMS.map((item) => document.getElementById(item.id)).filter(
+      (el): el is HTMLElement => Boolean(el)
+    );
+    if (sections.length === 0) return;
+
+    const handleHash = () => {
+      const hash = window.location.hash.replace("#", "");
+      if (hash && NAV_ITEMS.some((i) => i.id === hash)) {
+        setActiveSection(hash);
+      }
+    };
+    handleHash();
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+        if (visible[0]?.target?.id) {
+          setActiveSection(visible[0].target.id);
+        }
+      },
+      {
+        rootMargin: "-25% 0px -55% 0px",
+        threshold: [0.1, 0.25, 0.5],
+      }
+    );
+
+    sections.forEach((sec) => observer.observe(sec));
+    window.addEventListener("hashchange", handleHash);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("hashchange", handleHash);
+    };
+  }, []);
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -38,12 +84,28 @@ export function Navbar({ user }: { user: SessionUser | null }) {
           <BrandLogo size="md" subtitle="Ende · Flores, NTT" />
         </Link>
 
-        <nav className="hidden items-center gap-1 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] p-1 text-sm font-medium text-[#475569] md:flex">
-          <Link href="/#live" className="rounded-full px-3.5 py-1.5 hover:bg-white hover:text-[#0F172A]">Live Score</Link>
-          <Link href="/#klasemen" className="rounded-full px-3.5 py-1.5 hover:bg-white hover:text-[#0F172A]">Klasemen</Link>
-          <Link href="/#jadwal" className="rounded-full px-3.5 py-1.5 hover:bg-white hover:text-[#0F172A]">Jadwal</Link>
-          <Link href="/#mvp" className="rounded-full px-3.5 py-1.5 hover:bg-white hover:text-[#0F172A]">MVP</Link>
-          <Link href="/#profil" className="rounded-full px-3.5 py-1.5 hover:bg-white hover:text-[#0F172A]">Profil</Link>
+        <nav
+          aria-label="Navigasi utama"
+          className="hidden items-center gap-1 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] p-1 text-sm font-medium text-[#475569] md:flex"
+        >
+          {NAV_ITEMS.map((item) => {
+            const isActive = activeSection === item.id;
+            return (
+              <Link
+                key={item.id}
+                href={`/#${item.id}`}
+                onClick={() => setActiveSection(item.id)}
+                aria-current={isActive ? "location" : undefined}
+                className={`rounded-full px-3.5 py-1.5 transition ${
+                  isActive
+                    ? "bg-white font-semibold text-[#1D4ED8] shadow-2xs ring-1 ring-[#E2E8F0]"
+                    : "hover:bg-white hover:text-[#0F172A]"
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
         </nav>
 
         <div className="hidden items-center gap-2 md:flex">
@@ -93,11 +155,27 @@ export function Navbar({ user }: { user: SessionUser | null }) {
       {open && (
         <div className="border-t border-[#E2E8F0] bg-white px-4 py-4 md:hidden">
           <div className="flex flex-col gap-1 text-sm font-medium text-[#475569]">
-            <Link href="/#live" onClick={() => setOpen(false)} className="rounded-lg px-3 py-2 hover:bg-[#F8FAFC]">Live Score</Link>
-            <Link href="/#klasemen" onClick={() => setOpen(false)} className="rounded-lg px-3 py-2 hover:bg-[#F8FAFC]">Klasemen</Link>
-            <Link href="/#jadwal" onClick={() => setOpen(false)} className="rounded-lg px-3 py-2 hover:bg-[#F8FAFC]">Jadwal</Link>
-            <Link href="/#mvp" onClick={() => setOpen(false)} className="rounded-lg px-3 py-2 hover:bg-[#F8FAFC]">Pemain Terbaik</Link>
-            <Link href="/#profil" onClick={() => setOpen(false)} className="rounded-lg px-3 py-2 hover:bg-[#F8FAFC]">Profil</Link>
+            {NAV_ITEMS.map((item) => {
+              const isActive = activeSection === item.id;
+              return (
+                <Link
+                  key={item.id}
+                  href={`/#${item.id}`}
+                  onClick={() => {
+                    setActiveSection(item.id);
+                    setOpen(false);
+                  }}
+                  aria-current={isActive ? "location" : undefined}
+                  className={`rounded-lg px-3 py-2 transition ${
+                    isActive
+                      ? "bg-[#EFF6FF] font-semibold text-[#1D4ED8]"
+                      : "hover:bg-[#F8FAFC]"
+                  }`}
+                >
+                  {item.mobileLabel}
+                </Link>
+              );
+            })}
             <div className="mt-2 flex gap-2 border-t border-[#E2E8F0] pt-3">
               {user ? (
                 <>
